@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Cliente independiente para consultar y analizar el inventario.">
+    <title>Inventario | Panel</title>
+    <link rel="stylesheet" href="./styles.css">
+    <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+    <script defer src="./config.js"></script>
+    <script defer src="./app.js"></script>
+</head>
+<body>
+    <main class="shell">
+        <header class="page-header">
+            <p class="eyebrow">Gestión de inventario</p>
+            <h1>Panel de productos</h1>
+            <p>Cliente estático independiente conectado a la API mediante JWT.</p>
+        </header>
+
+        <section id="login-panel" class="panel login-panel" aria-labelledby="login-title">
+            <h2 id="login-title">Iniciar sesión</h2>
+            <form id="login-form" class="form-grid">
+                <label>Usuario
+                    <input name="username" autocomplete="username" required>
+                </label>
+                <label>Contraseña
+                    <input name="password" type="password" autocomplete="current-password" required>
+                </label>
+                <button id="login-button" type="submit">Ingresar</button>
+            </form>
+            <p id="login-status" class="status" role="status" aria-live="polite"></p>
+        </section>
+
+        <section id="inventory-panel" class="panel" aria-labelledby="inventory-title" hidden>
+            <div class="section-heading">
+                <div>
+                    <p class="eyebrow">Datos protegidos</p>
+                    <h2 id="inventory-title">Inventario</h2>
+                </div>
+                <div class="toolbar">
+                    <button id="reload-products" class="button-secondary" type="button">Actualizar</button>
+                    <button id="create-product" class="button-secondary" type="button">Nuevo producto</button>
+                    <button id="analyze-inventory" type="button">Analizar inventario con IA</button>
+                    <button id="logout" class="button-quiet" type="button">Cerrar sesión</button>
+                </div>
+            </div>
+            <p id="inventory-status" class="status" role="status" aria-live="polite"></p>
+
+            <div class="filter-row">
+                <label for="product-filter">Filtro y orden</label>
+                <select id="product-filter">
+                    <option value="all">Todos los productos</option>
+                    <option value="critical">Stock crítico (&lt; 10)</option>
+                    <option value="value">Mayor valor primero</option>
+                </select>
+            </div>
+
+            <div class="charts">
+                <article class="chart-card">
+                    <h3>Stock disponible por producto</h3>
+                    <canvas id="stock-chart" aria-label="Gráfico de stock por producto"></canvas>
+                </article>
+                <article class="chart-card">
+                    <h3>Valor del inventario por producto</h3>
+                    <canvas id="value-chart" aria-label="Gráfico del valor por producto"></canvas>
+                </article>
+            </div>
+
+            <div id="product-list" class="product-list"></div>
+            <section id="product-editor" class="editor" aria-labelledby="editor-title" hidden>
+                <h3 id="editor-title">Nuevo producto</h3>
+                <form id="product-form" class="form-grid">
+                    <label>Nombre
+                        <input name="nombre" maxlength="150" required>
+                    </label>
+                    <label>Categoría
+                        <input name="categoria" maxlength="80">
+                    </label>
+                    <label>Precio
+                        <input name="precio" type="number" min="0" step="0.01" required>
+                    </label>
+                    <label>Stock
+                        <input name="stock" type="number" min="0" step="1" required>
+                    </label>
+                    <label class="full-width">Descripción
+                        <textarea name="descripcion" rows="3"></textarea>
+                    </label>
+                    <div class="form-actions full-width">
+                        <button id="save-product" type="submit">Guardar producto</button>
+                        <button id="cancel-edit" class="button-secondary" type="button">Cancelar</button>
+                    </div>
+                </form>
+            </section>
+
+            <section id="analysis-panel" class="analysis-panel" aria-labelledby="analysis-title" hidden>
+                <h3 id="analysis-title">Análisis de inventario</h3>
+                <p id="analysis-status" class="status" role="status" aria-live="polite"></p>
+                <div id="analysis-result"></div>
+            </section>
+        </section>
+        <footer>La clave de Groq permanece en el backend y nunca se envía al navegador.</footer>
+    </main>
+</body>
+</html>

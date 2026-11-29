@@ -1,9 +1,12 @@
 from decimal import Decimal
+from unittest.mock import Mock, patch
 
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.test import TestCase
 from django.urls import reverse
+import requests
+from rest_framework.test import APIClient
 
 from .forms import ProductoForm, ReporteVentasForm
 from .models import DetalleVenta, Producto, Venta
@@ -163,3 +166,79 @@ class VentaModelTests(TestCase):
     def test_numero_venta_se_generates_when_blank(self):
         venta = Venta.objects.create(total=Decimal("0.00"))
         self.assertTrue(venta.numero_venta.startswith("VT"))
+
+
+class AnalisisInventarioApiTests(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+        self.client.force_authenticate(
+            get_user_model().objects.create_user(username="analyst", password="pass123")
+        )
+        self.url = reverse("analisis-inventario")
+
+    def test_endpoint_requires_authentication(self):
+        self.client.force_authenticate(user=None)
+        response = self.client.post(self.url, {}, format="json")
+        self.assertEqual(response.status_code, 401)
+
+    def test_empty_inventory_returns_bad_request(self):
+        response = self.client.post(self.url, {}, format="json")
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.data["error"]["code"], "inventory_empty")
+
+    @patch.dict("os.environ", {"GROQ_API_KEY": ""})
+    def test_missing_api_key_returns_service_unavailable(self):
+        Producto.objects.create(nombre="Teclado", precio=Decimal("20.00"), stock=4)
+        response = self.client.post(self.url, {}, format="json")
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(response.data["error"]["code"], "ai_api_key_missing")
+
+    @patch("inventario.api_views.requests.post")
+    @patch.dict("os.environ", {"GROQ_API_KEY": "test-key"})
+    def test_returns_ai_analysis_and_real_inventory_metrics(self, post):
+        Producto.objects.create(nombre="Teclado", precio=Decimal("20.00"), stock=4)
+        upstream = Mock()
+        upstream.ok = True
+        upstream.status_code = 200
+        upstream.json.return_value = {
+            "choices": [{
+                "message": {
+                    "content": (
+                        '{"resumen":"Revisar stock","alertas_stock":[],"'
+                        'productos_mayor_valor":[],"recomendaciones":[]}'
+                    )
+                }
+            }]
+        }
+        post.return_value = upstream
+
+        response = self.client.post(self.url, {}, format="json")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["metricas"]["valor_total_inventario"], "80.00")
+        self.assertEqual(response.data["metricas"]["productos_con_stock_critico"], 1)
+        self.assertEqual(response.data["analisis"]["resumen"], "Revisar stock")
+        self.assertEqual(post.call_args.kwargs["timeout"], 20)
+
+    @patch("inventario.api_views.requests.post")
+    @patch.dict("os.environ", {"GROQ_API_KEY": "test-key"})
+    def test_upstream_quota_error_returns_429(self, post):
+        Producto.objects.create(nombre="Teclado", precio=Decimal("20.00"), stock=4)
+        upstream = Mock(status_code=429, ok=False)
+        post.return_value = upstream
+
+        response = self.client.post(self.url, {}, format="json")
+
+        self.assertEqual(response.status_code, 429)
+        self.assertEqual(response.data["error"]["code"], "ai_quota_exceeded")
+
+    @patch("inventario.api_views.requests.post")
+    @patch.dict("os.environ", {"GROQ_API_KEY": "test-key"})
+    def test_upstream_timeout_returns_service_unavailable(self, post):
+        Producto.objects.create(nombre="Teclado", precio=Decimal("20.00"), stock=4)
+        post.side_effect = requests.Timeout("upstream timed out")
+
+        response = self.client.post(self.url, {}, format="json")
+
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(response.data["error"]["code"], "ai_service_unavailable")

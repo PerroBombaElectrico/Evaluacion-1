@@ -81,7 +81,8 @@ DEBUG=True
 ALLOWED_HOSTS=localhost,127.0.0.1
 DATABASE_URL=sqlite:///db.sqlite3
 CSRF_TRUSTED_ORIGINS=http://localhost:8000,http://127.0.0.1:8000
-CORS_ALLOWED_ORIGINS=http://localhost:8000,http://127.0.0.1:8000
+CORS_ALLOWED_ORIGINS=http://localhost:5500,http://127.0.0.1:5500,http://localhost:8000,http://127.0.0.1:8000
+GROQ_API_KEY=tu-clave-de-groq
 ```
 
 Para producción con PostgreSQL, usa una línea como esta:
@@ -91,7 +92,8 @@ DATABASE_URL=postgresql://usuario:password@host:5432/nombre_bd
 DEBUG=False
 ALLOWED_HOSTS=miapp.onrender.com
 CSRF_TRUSTED_ORIGINS=https://miapp.onrender.com
-CORS_ALLOWED_ORIGINS=https://mi-cliente.com,https://miapp.onrender.com
+CORS_ALLOWED_ORIGINS=https://mi-frontend.vercel.app,https://mi-cliente.com,https://miapp.onrender.com
+GROQ_API_KEY=tu-clave-de-groq
 ```
 
 ## Migraciones
@@ -112,19 +114,19 @@ python manage.py createsuperuser
 python manage.py runserver
 ```
 
-La aplicación estará disponible en:
+La API estará disponible en:
 
 ```text
-http://127.0.0.1:8000/
+http://127.0.0.1:8000/api/
 ```
 
-El cliente web de la API está disponible en:
+Para servir el cliente estático de forma local (puerto permitido por CORS):
 
-```text
-http://127.0.0.1:8000/cliente/
+```bash
+python -m http.server 5500 --directory frontend
 ```
 
-Permite autenticarse con JWT y consultar los productos protegidos.
+Abre `http://localhost:5500`; cambia `API_BASE_URL` en `frontend/config.js` a `http://127.0.0.1:8000` para desarrollo local.
 
 ## API REST y autenticación JWT
 
@@ -140,6 +142,7 @@ Los tokens se obtienen y renuevan mediante:
 
 - `POST /api/token/`
 - `POST /api/token/refresh/`
+- `POST /api/analisis-inventario/` (requiere JWT y la variable `GROQ_API_KEY`)
 
 Los endpoints de datos requieren el encabezado:
 
@@ -148,6 +151,16 @@ Authorization: Bearer <access_token>
 ```
 
 La variable `CORS_ALLOWED_ORIGINS` debe incluir los orígenes exactos desde los que se servirá el cliente web, tanto en desarrollo como en producción. No se habilitan orígenes arbitrarios con `*`.
+
+## Cliente estático desacoplado y despliegue en Vercel
+
+El cliente independiente está en `frontend/` y consume la API exclusivamente por HTTP/JSON. Ajusta `API_BASE_URL` en `frontend/config.js` para apuntar al dominio de la API. Despliega el proyecto frontend en Vercel con `frontend` como **Root Directory** y sin build command ni output directory; para GitHub Pages, publica el contenido de esa carpeta.
+
+En el proyecto Vercel del backend, conserva el Root Directory en la raíz del repositorio y configura `SECRET_KEY`, `DEBUG=False`, `ALLOWED_HOSTS`, `DATABASE_URL`, `GROQ_API_KEY` y `CORS_ALLOWED_ORIGINS`. En esta última variable agrega el origen exacto del frontend desplegado (sin rutas), además de `http://localhost:5500,http://127.0.0.1:5500` si pruebas el cliente localmente. El frontend no necesita variables secretas: solo edita `API_BASE_URL` en `frontend/config.js`.
+
+Con `DEBUG=False`, el backend publica únicamente la API y `/admin/`; las rutas de interfaz Django existentes se conservan solo para desarrollo local.
+
+El cliente usa `sessionStorage` para los tokens, que se eliminan al cerrar sesión o al invalidarse la autenticación. Al ser una aplicación estática, los tokens no pueden guardarse en cookies `HttpOnly`; sirve siempre el frontend por HTTPS y evita incluir secretos del backend en los archivos estáticos.
 
 ## Pruebas de la API con cURL
 
@@ -199,7 +212,7 @@ curl -X POST http://127.0.0.1:8000/api/token/refresh/ ^
   -d "{\"refresh\":\"<refresh_token>\"}"
 ```
 
-El cliente web de `/cliente/` realiza este flujo automáticamente y muestra los productos en tarjetas con un Skeleton Loader mientras espera la respuesta.
+El cliente independiente de `frontend/` gestiona el login y la renovación JWT, además del CRUD de productos y el análisis de inventario.
 
 ## Pruebas
 
