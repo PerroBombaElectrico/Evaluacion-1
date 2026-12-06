@@ -82,7 +82,7 @@ ALLOWED_HOSTS=localhost,127.0.0.1
 DATABASE_URL=sqlite:///db.sqlite3
 CSRF_TRUSTED_ORIGINS=http://localhost:8000,http://127.0.0.1:8000
 CORS_ALLOWED_ORIGINS=http://localhost:5500,http://127.0.0.1:5500,http://localhost:8000,http://127.0.0.1:8000
-GROQ_API_KEY=tu-clave-de-groq
+GEMINI_API_KEY=tu-clave-de-gemini
 ```
 
 Para producción con PostgreSQL, usa una línea como esta:
@@ -93,7 +93,7 @@ DEBUG=False
 ALLOWED_HOSTS=miapp.onrender.com
 CSRF_TRUSTED_ORIGINS=https://miapp.onrender.com
 CORS_ALLOWED_ORIGINS=https://mi-frontend.vercel.app,https://mi-cliente.com,https://miapp.onrender.com
-GROQ_API_KEY=tu-clave-de-groq
+GEMINI_API_KEY=tu-clave-de-gemini
 ```
 
 ## Migraciones
@@ -142,7 +142,7 @@ Los tokens se obtienen y renuevan mediante:
 
 - `POST /api/token/`
 - `POST /api/token/refresh/`
-- `POST /api/analisis-inventario/` (requiere JWT y la variable `GROQ_API_KEY`)
+- `POST /api/analisis-inventario/` (requiere JWT y la variable `GEMINI_API_KEY`)
 
 Los endpoints de datos requieren el encabezado:
 
@@ -156,7 +156,7 @@ La variable `CORS_ALLOWED_ORIGINS` debe incluir los orígenes exactos desde los 
 
 El cliente independiente está en `frontend/` y consume la API exclusivamente por HTTP/JSON. Ajusta `API_BASE_URL` en `frontend/config.js` para apuntar al dominio de la API. Despliega el proyecto frontend en Vercel con `frontend` como **Root Directory** y sin build command ni output directory; para GitHub Pages, publica el contenido de esa carpeta.
 
-En el proyecto Vercel del backend, conserva el Root Directory en la raíz del repositorio y configura `SECRET_KEY`, `DEBUG=False`, `ALLOWED_HOSTS`, `DATABASE_URL`, `GROQ_API_KEY` y `CORS_ALLOWED_ORIGINS`. En esta última variable agrega el origen exacto del frontend desplegado (sin rutas), además de `http://localhost:5500,http://127.0.0.1:5500` si pruebas el cliente localmente. El frontend no necesita variables secretas: solo edita `API_BASE_URL` en `frontend/config.js`.
+En el proyecto Vercel del backend, conserva el Root Directory en la raíz del repositorio y configura `SECRET_KEY`, `DEBUG=False`, `ALLOWED_HOSTS`, `DATABASE_URL`, `GEMINI_API_KEY` y `CORS_ALLOWED_ORIGINS`. En esta última variable agrega el origen exacto del frontend desplegado (sin rutas), además de `http://localhost:5500,http://127.0.0.1:5500` si pruebas el cliente localmente. El frontend no necesita variables secretas: solo edita `API_BASE_URL` en `frontend/config.js`.
 
 Con `DEBUG=False`, el backend publica únicamente la API y `/admin/`; las rutas de interfaz Django existentes se conservan solo para desarrollo local.
 

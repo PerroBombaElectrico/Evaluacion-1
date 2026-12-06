@@ -186,27 +186,29 @@ class AnalisisInventarioApiTests(TestCase):
         self.assertEqual(response.status_code, 400)
         self.assertEqual(response.data["error"]["code"], "inventory_empty")
 
-    @patch.dict("os.environ", {"GROQ_API_KEY": ""})
-    def test_missing_api_key_returns_service_unavailable(self):
+    @patch.dict("os.environ", {"GEMINI_API_KEY": ""})
+    def test_missing_api_key_returns_internal_server_error(self):
         Producto.objects.create(nombre="Teclado", precio=Decimal("20.00"), stock=4)
         response = self.client.post(self.url, {}, format="json")
-        self.assertEqual(response.status_code, 503)
+        self.assertEqual(response.status_code, 500)
         self.assertEqual(response.data["error"]["code"], "ai_api_key_missing")
 
     @patch("inventario.api_views.requests.post")
-    @patch.dict("os.environ", {"GROQ_API_KEY": "test-key"})
+    @patch.dict("os.environ", {"GEMINI_API_KEY": "test-key"})
     def test_returns_ai_analysis_and_real_inventory_metrics(self, post):
         Producto.objects.create(nombre="Teclado", precio=Decimal("20.00"), stock=4)
         upstream = Mock()
         upstream.ok = True
         upstream.status_code = 200
         upstream.json.return_value = {
-            "choices": [{
-                "message": {
-                    "content": (
-                        '{"resumen":"Revisar stock","alertas_stock":[],"'
-                        'productos_mayor_valor":[],"recomendaciones":[]}'
-                    )
+            "candidates": [{
+                "content": {
+                    "parts": [{
+                        "text": (
+                            '{"resumen":"Revisar stock","alertas_stock":[],"'
+                            'productos_mayor_valor":[],"recomendaciones":[]}'
+                        )
+                    }]
                 }
             }]
         }
@@ -219,9 +221,22 @@ class AnalisisInventarioApiTests(TestCase):
         self.assertEqual(response.data["metricas"]["productos_con_stock_critico"], 1)
         self.assertEqual(response.data["analisis"]["resumen"], "Revisar stock")
         self.assertEqual(post.call_args.kwargs["timeout"], 20)
+        self.assertEqual(
+            post.call_args.args[0],
+            "https://generativelanguage.googleapis.com/v1beta/models/"
+            "gemini-2.5-flash:generateContent?key=test-key",
+        )
+        payload = post.call_args.kwargs["json"]
+        self.assertEqual(list(payload), ["contents"])
+        self.assertEqual(len(payload["contents"]), 1)
+        self.assertEqual(list(payload["contents"][0]), ["parts"])
+        self.assertEqual(len(payload["contents"][0]["parts"]), 1)
+        self.assertEqual(list(payload["contents"][0]["parts"][0]), ["text"])
+        self.assertIn("Teclado", payload["contents"][0]["parts"][0]["text"])
+        self.assertNotIn("headers", post.call_args.kwargs)
 
     @patch("inventario.api_views.requests.post")
-    @patch.dict("os.environ", {"GROQ_API_KEY": "test-key"})
+    @patch.dict("os.environ", {"GEMINI_API_KEY": "test-key"})
     def test_upstream_quota_error_returns_429(self, post):
         Producto.objects.create(nombre="Teclado", precio=Decimal("20.00"), stock=4)
         upstream = Mock(status_code=429, ok=False)
@@ -233,7 +248,7 @@ class AnalisisInventarioApiTests(TestCase):
         self.assertEqual(response.data["error"]["code"], "ai_quota_exceeded")
 
     @patch("inventario.api_views.requests.post")
-    @patch.dict("os.environ", {"GROQ_API_KEY": "test-key"})
+    @patch.dict("os.environ", {"GEMINI_API_KEY": "test-key"})
     def test_upstream_timeout_returns_service_unavailable(self, post):
         Producto.objects.create(nombre="Teclado", precio=Decimal("20.00"), stock=4)
         post.side_effect = requests.Timeout("upstream timed out")

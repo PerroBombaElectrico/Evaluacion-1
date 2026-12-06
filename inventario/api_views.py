@@ -53,7 +53,7 @@ class AnalisisInventarioView(APIView):
                 status=400,
             )
 
-        api_key = os.environ.get("GROQ_API_KEY", "").strip()
+        api_key = os.environ.get("GEMINI_API_KEY")
         if not api_key:
             return Response(
                 {
@@ -62,7 +62,7 @@ class AnalisisInventarioView(APIView):
                         "detail": "El análisis de IA no está configurado en el servidor.",
                     }
                 },
-                status=503,
+                status=500,
             )
 
         inventory = [
@@ -99,18 +99,13 @@ class AnalisisInventarioView(APIView):
 
         try:
             upstream = requests.post(
-                "https://api.groq.com/openai/v1/chat/completions",
-                headers={"Authorization": f"Bearer {api_key}"},
-                json={
-                    "model": "llama-3.3-70b-versatile",
-                    "messages": [{"role": "user", "content": prompt}],
-                    "temperature": 0.2,
-                    "response_format": {"type": "json_object"},
-                },
+                "https://generativelanguage.googleapis.com/v1beta/models/"
+                f"gemini-2.5-flash:generateContent?key={api_key}",
+                json={"contents": [{"parts": [{"text": prompt}]}]},
                 timeout=20,
             )
         except requests.Timeout:
-            logger.warning("Groq inventory analysis timed out")
+            logger.warning("Gemini inventory analysis timed out")
             return Response(
                 {
                     "error": {
@@ -121,7 +116,7 @@ class AnalisisInventarioView(APIView):
                 status=503,
             )
         except requests.ConnectionError:
-            logger.warning("Could not connect to Groq inventory analysis service")
+            logger.warning("Could not connect to Gemini inventory analysis service")
             return Response(
                 {
                     "error": {
@@ -132,7 +127,7 @@ class AnalisisInventarioView(APIView):
                 status=503,
             )
         except requests.RequestException:
-            logger.exception("Groq inventory analysis request failed")
+            logger.exception("Gemini inventory analysis request failed")
             return Response(
                 {
                     "error": {
@@ -154,7 +149,7 @@ class AnalisisInventarioView(APIView):
                 status=429,
             )
         if upstream.status_code >= 500:
-            logger.warning("Groq inventory analysis returned HTTP %s", upstream.status_code)
+            logger.warning("Gemini inventory analysis returned HTTP %s", upstream.status_code)
             return Response(
                 {
                     "error": {
@@ -165,7 +160,7 @@ class AnalisisInventarioView(APIView):
                 status=503,
             )
         if not upstream.ok:
-            logger.warning("Groq inventory analysis returned HTTP %s", upstream.status_code)
+            logger.warning("Gemini inventory analysis returned HTTP %s", upstream.status_code)
             return Response(
                 {
                     "error": {
@@ -177,7 +172,7 @@ class AnalisisInventarioView(APIView):
             )
 
         try:
-            content = upstream.json()["choices"][0]["message"]["content"]
+            content = upstream.json()["candidates"][0]["content"]["parts"][0]["text"]
             analysis = json.loads(content)
             if (
                 not isinstance(analysis, dict)
@@ -189,7 +184,7 @@ class AnalisisInventarioView(APIView):
             ):
                 raise ValueError("Unexpected analysis structure")
         except (ValueError, KeyError, IndexError, TypeError):
-            logger.warning("Groq returned an invalid inventory analysis response")
+            logger.warning("Gemini returned an invalid inventory analysis response")
             return Response(
                 {
                     "error": {
