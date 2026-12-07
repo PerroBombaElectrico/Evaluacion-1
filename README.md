@@ -138,6 +138,8 @@ La API expone los modelos de inventario mediante rutas RESTful protegidas:
 | Ventas | `/api/ventas/` |
 | Detalles de venta | `/api/detalles-venta/` |
 
+El backend expone una respuesta de estado en `GET /` y el icono en `GET /favicon.ico`.
+
 Los tokens se obtienen y renuevan mediante:
 
 - `POST /api/token/`
@@ -161,7 +163,7 @@ El cliente independiente está en `frontend/` y consume la API exclusivamente po
 
 En el proyecto Vercel del backend, conserva el Root Directory en la raíz del repositorio y configura `SECRET_KEY`, `DEBUG=False`, `ALLOWED_HOSTS`, `DATABASE_URL`, `GEMINI_API_KEY` y `CORS_ALLOWED_ORIGINS`. En esta última variable agrega el origen exacto del frontend desplegado (sin rutas), además de `http://localhost:5500,http://127.0.0.1:5500` si pruebas el cliente localmente. El frontend no necesita variables secretas: solo edita `API_BASE_URL` en `frontend/config.js`.
 
-Con `DEBUG=False`, el backend publica únicamente la API y `/admin/`; las rutas de interfaz Django existentes se conservan solo para desarrollo local.
+Con `DEBUG=False`, el backend publica la API, `/admin/` y una respuesta informativa en `/`; las rutas de interfaz Django existentes se conservan solo para desarrollo local.
 
 El cliente usa `sessionStorage` para los tokens, que se eliminan al cerrar sesión o al invalidarse la autenticación. Al ser una aplicación estática, los tokens no pueden guardarse en cookies `HttpOnly`; sirve siempre el frontend por HTTPS y evita incluir secretos del backend en los archivos estáticos.
 

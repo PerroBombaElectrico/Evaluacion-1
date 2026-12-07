@@ -255,7 +255,7 @@ class AnalisisInventarioApiTests(TestCase):
         Producto.objects.create(nombre="Teclado", precio=Decimal("20.00"), stock=4)
         response = self.client.post(self.url, {}, format="json")
         self.assertEqual(response.status_code, 500)
-        self.assertEqual(response.data["error"]["code"], "ai_api_key_missing")
+        self.assertEqual(response.json()["error"], "GEMINI_API_KEY no está configurada.")
 
     @patch("inventario.api_views.requests.post")
     @patch.dict("os.environ", {"GEMINI_API_KEY": "test-key"})
@@ -284,7 +284,7 @@ class AnalisisInventarioApiTests(TestCase):
         self.assertEqual(response.data["metricas"]["valor_total_inventario"], "80.00")
         self.assertEqual(response.data["metricas"]["productos_con_stock_critico"], 1)
         self.assertEqual(response.data["analisis"]["resumen"], "Revisar stock")
-        self.assertEqual(post.call_args.kwargs["timeout"], 20)
+        self.assertEqual(post.call_args.kwargs["timeout"], 8)
         self.assertEqual(
             post.call_args.args[0],
             "https://generativelanguage.googleapis.com/v1beta/models/"
@@ -313,11 +313,42 @@ class AnalisisInventarioApiTests(TestCase):
 
     @patch("inventario.api_views.requests.post")
     @patch.dict("os.environ", {"GEMINI_API_KEY": "test-key"})
-    def test_upstream_timeout_returns_service_unavailable(self, post):
+    def test_upstream_timeout_returns_json_internal_server_error(self, post):
         Producto.objects.create(nombre="Teclado", precio=Decimal("20.00"), stock=4)
-        post.side_effect = requests.Timeout("upstream timed out")
+        post.side_effect = requests.Timeout("upstream timed out; key=test-key")
 
         response = self.client.post(self.url, {}, format="json")
 
-        self.assertEqual(response.status_code, 503)
-        self.assertEqual(response.data["error"]["code"], "ai_service_unavailable")
+        self.assertEqual(response.status_code, 500)
+        self.assertEqual(
+            response.json()["error"],
+            "upstream timed out; key=[redacted]",
+        )
+
+    @patch("inventario.api_views.requests.post")
+    @patch.dict("os.environ", {"GEMINI_API_KEY": "test-key"})
+    def test_upstream_http_error_returns_json_internal_server_error(self, post):
+        Producto.objects.create(nombre="Teclado", precio=Decimal("20.00"), stock=4)
+        post.return_value = Mock(status_code=403, ok=False)
+
+        response = self.client.post(self.url, {}, format="json")
+
+        self.assertEqual(response.status_code, 500)
+        self.assertEqual(
+            response.json()["error"],
+            "Gemini rechazó la solicitud con HTTP 403.",
+        )
+
+
+class PublicServiceEndpointTests(TestCase):
+    def test_root_returns_service_metadata(self):
+        response = self.client.get(reverse("service-root"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["status"], "ok")
+
+    def test_favicon_is_served(self):
+        response = self.client.get(reverse("favicon"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response["Content-Type"], "image/svg+xml")
