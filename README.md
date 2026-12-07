@@ -142,6 +142,7 @@ Los tokens se obtienen y renuevan mediante:
 
 - `POST /api/token/`
 - `POST /api/token/refresh/`
+- `GET /api/me/` (requiere JWT; devuelve los indicadores `is_staff` e `is_superuser`)
 - `POST /api/analisis-inventario/` (requiere JWT y la variable `GEMINI_API_KEY`)
 
 Los endpoints de datos requieren el encabezado:
@@ -149,6 +150,8 @@ Los endpoints de datos requieren el encabezado:
 ```http
 Authorization: Bearer <access_token>
 ```
+
+El panel de Django está disponible en `/admin/` y permite crear y gestionar usuarios con una cuenta autorizada de staff o superusuario. El frontend muestra el enlace **Panel Admin** solo después de comprobar esos permisos mediante `GET /api/me/`; el panel solicita inicio de sesión Django por separado.
 
 La variable `CORS_ALLOWED_ORIGINS` debe incluir los orígenes exactos desde los que se servirá el cliente web, tanto en desarrollo como en producción. No se habilitan orígenes arbitrarios con `*`.
 
