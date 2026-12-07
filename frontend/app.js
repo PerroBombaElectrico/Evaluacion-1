@@ -11,6 +11,41 @@ const THEMES = [
     { id: "slate-night", name: "Slate Night", mode: "Noche", color: "#38BDF8" },
     { id: "forest-dark", name: "Bosque Nocturno", mode: "Noche", color: "#10B981" }
 ];
+const PRODUCT_CATEGORIES = ["Electrónica", "Mobiliario", "Papelería", "Redes", "Equipamiento", "General"];
+const CATEGORY_KEYWORDS = [
+    {
+        category: "Electrónica",
+        keywords: ["laptop", "notebook", "monitor", "tablet", "ssd", "webcam", "teclado", "mouse", "raton"]
+    },
+    {
+        category: "Mobiliario",
+        keywords: ["silla", "escritorio", "archivador", "lampara", "soporte", "reposapies", "apoya pies"]
+    },
+    {
+        category: "Papelería",
+        keywords: ["impresora", "papel", "resma", "carpeta", "marcador", "cuaderno", "toner"]
+    },
+    {
+        category: "Redes",
+        keywords: ["router", "switch", "cable", "patch cord", "adaptador", "repetidor", "wifi", "usb-c"]
+    },
+    {
+        category: "Equipamiento",
+        keywords: ["auricular", "camara", "ups", "cafetera", "dispensador"]
+    }
+];
+const STORED_CATEGORY_MAP = {
+    "electronica": "Electrónica",
+    "electronica y computo": "Electrónica",
+    "mobiliario": "Mobiliario",
+    "mobiliario de oficina": "Mobiliario",
+    "papeleria": "Papelería",
+    "papeleria e insumos": "Papelería",
+    "redes": "Redes",
+    "redes y conectividad": "Redes",
+    "equipamiento": "Equipamiento",
+    "audio seguridad y cafeteria": "Equipamiento"
+};
 const loginPanel = document.querySelector("#login-panel");
 const loginForm = document.querySelector("#login-form");
 const loginStatus = document.querySelector("#login-status");
@@ -29,6 +64,7 @@ const apiStatusText = document.querySelector("#api-status-text");
 const productFilter = document.querySelector("#product-filter");
 const analyticsFilter = document.querySelector("#analytics-filter");
 const productSearch = document.querySelector("#product-search");
+const categoryFilters = document.querySelector("#category-filters");
 const productList = document.querySelector("#product-list");
 const productEmpty = document.querySelector("#product-empty");
 const chartState = document.querySelector("#chart-state");
@@ -55,6 +91,7 @@ const reloadButton = document.querySelector("#reload-products");
 const themeSwitchers = [...document.querySelectorAll("[data-theme-switcher]")];
 
 let products = [];
+let selectedCategory = "Todas";
 let editingProductId = null;
 let deletingProduct = null;
 let analysisPayload = null;
@@ -270,7 +307,7 @@ function clearSession() {
     products = [];
     productSearch.value = "";
     productList.replaceChildren();
-    updateKpis();
+    updateKpis(products);
     destroyCharts();
     setUserBadge("");
     setSessionActive(false);
@@ -402,6 +439,58 @@ function productValue(product) {
     return Number(product.precio) * Number(product.stock);
 }
 
+function normalizeCategoryText(value) {
+    return String(value || "")
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .toLocaleLowerCase("es-CL");
+}
+
+function productCategory(product) {
+    if (PRODUCT_CATEGORIES.includes(product.categoria)) {
+        return product.categoria;
+    }
+
+    const name = normalizeCategoryText(product.nombre);
+    const matchedGroup = CATEGORY_KEYWORDS.find(({ keywords }) =>
+        keywords.some((keyword) => name.includes(normalizeCategoryText(keyword)))
+    );
+    if (matchedGroup) return matchedGroup.category;
+
+    const storedCategory = normalizeCategoryText(product.categoria);
+    return STORED_CATEGORY_MAP[storedCategory] || "General";
+}
+
+function renderCategoryFilters() {
+    categoryFilters.replaceChildren();
+    const counts = new Map(PRODUCT_CATEGORIES.map((category) => [category, 0]));
+    products.forEach((product) => {
+        const category = productCategory(product);
+        counts.set(category, (counts.get(category) || 0) + 1);
+    });
+
+    ["Todas", ...PRODUCT_CATEGORIES].forEach((category) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "category-pill";
+        button.classList.toggle("is-active", selectedCategory === category);
+        button.setAttribute("aria-pressed", String(selectedCategory === category));
+        button.append(document.createTextNode(category));
+
+        const count = document.createElement("span");
+        count.className = "category-count";
+        count.textContent = formatNumber(
+            category === "Todas" ? products.length : counts.get(category)
+        );
+        button.append(count);
+        button.addEventListener("click", () => {
+            selectedCategory = category;
+            renderProducts();
+        });
+        categoryFilters.append(button);
+    });
+}
+
 function setChartState(state, message = "") {
     chartState.hidden = !state;
     chartState.classList.toggle("is-loading", state === "loading");
@@ -410,29 +499,33 @@ function setChartState(state, message = "") {
     chartStateMessage.textContent = message;
 }
 
-function updateKpis() {
-    const totalUnits = products.reduce((sum, product) => sum + Number(product.stock || 0), 0);
-    const inventoryValue = products.reduce((sum, product) => sum + productValue(product), 0);
-    const lowStock = products.filter((product) => Number(product.stock) < 10).length;
+function updateKpis(items) {
+    const totalUnits = items.reduce((sum, product) => sum + Number(product.stock || 0), 0);
+    const inventoryValue = items.reduce((sum, product) => sum + productValue(product), 0);
+    const lowStock = items.filter((product) => Number(product.stock) < 10).length;
 
-    document.querySelector("#kpi-products").textContent = formatNumber(products.length);
+    document.querySelector("#kpi-products").textContent = formatNumber(items.length);
     document.querySelector("#kpi-units").textContent = formatNumber(totalUnits);
     document.querySelector("#kpi-value").textContent = formatCurrency(inventoryValue);
     document.querySelector("#kpi-alerts").textContent = formatNumber(lowStock);
 }
 
 function visibleProducts() {
-    const query = productSearch.value.trim().toLocaleLowerCase("es-CL");
+    const query = normalizeCategoryText(productSearch.value.trim());
     let selected = products.filter((product) => {
-        const searchable = `${product.nombre || ""} ${product.categoria || ""}`.toLocaleLowerCase("es-CL");
+        const searchable = normalizeCategoryText(
+            `${product.nombre || ""} ${product.categoria || ""} ${productCategory(product)}`
+        );
         const matchesSearch = !query || searchable.includes(query);
+        const matchesCategory =
+            selectedCategory === "Todas" || productCategory(product) === selectedCategory;
         const stock = Number(product.stock);
         const matchesFilter = productFilter.value === "critical"
             ? stock < 10
             : productFilter.value === "out"
                 ? stock === 0
                 : true;
-        return matchesSearch && matchesFilter;
+        return matchesSearch && matchesFilter && matchesCategory;
     });
 
     if (productFilter.value === "value") {
@@ -580,6 +673,7 @@ function stockState(quantity) {
 
 function renderProducts() {
     const items = visibleProducts();
+    renderCategoryFilters();
     productList.replaceChildren();
     productEmpty.hidden = items.length > 0;
     document.querySelector("#empty-title").textContent = products.length ? "No encontramos productos" : "Aún no hay productos";
@@ -599,7 +693,7 @@ function renderProducts() {
         name.textContent = product.nombre;
         const category = document.createElement("span");
         category.className = "product-category";
-        category.textContent = product.categoria || "Sin categoría";
+        category.textContent = productCategory(product);
         productCell.append(name, category);
 
         const priceCell = document.createElement("td");
@@ -643,7 +737,7 @@ function renderProducts() {
         productList.append(row);
     });
 
-    updateKpis();
+    updateKpis(items);
     renderCharts(items);
 }
 
@@ -672,12 +766,28 @@ async function loadProducts({ notify = false } = {}) {
 
 function openProductDialog(product = null) {
     editingProductId = product ? product.id : null;
+    [...productForm.elements.categoria.options]
+        .filter((option) => option.dataset.legacy === "true")
+        .forEach((option) => option.remove());
     productForm.reset();
     document.querySelector("#product-dialog-title").textContent = product ? "Editar producto" : "Nuevo producto";
     saveProductLabel.textContent = product ? "Guardar cambios" : "Guardar producto";
     if (product) {
         for (const field of ["nombre", "descripcion", "categoria", "precio", "stock"]) {
-            productForm.elements[field].value = product[field] ?? "";
+            const input = productForm.elements[field];
+            const value = product[field] ?? "";
+            if (
+                field === "categoria" &&
+                value &&
+                ![...input.options].some((option) => option.value === value)
+            ) {
+                const legacyOption = document.createElement("option");
+                legacyOption.value = value;
+                legacyOption.textContent = value;
+                legacyOption.dataset.legacy = "true";
+                input.append(legacyOption);
+            }
+            input.value = value;
         }
     }
     productDialog.showModal();
@@ -962,7 +1072,7 @@ document.querySelector("#logout").addEventListener("click", () => {
     products = [];
     productSearch.value = "";
     productList.replaceChildren();
-    updateKpis();
+    updateKpis(products);
     destroyCharts();
     setUserBadge("");
     showStatus(loginStatus, "Sesión cerrada correctamente.", "success");

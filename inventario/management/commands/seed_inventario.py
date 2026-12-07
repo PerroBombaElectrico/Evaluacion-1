@@ -4,7 +4,7 @@ from inventario.seed_inventory import seed_sample_products
 
 
 class Command(BaseCommand):
-    help = "Agrega productos de muestra de tecnología y oficina sin duplicarlos por nombre."
+    help = "Agrega 30 productos variados sin duplicarlos por nombre."
 
     def handle(self, *args, **options):
         created_count, existing_count = seed_sample_products()

@@ -44,7 +44,7 @@ class SeedInventarioCommandTests(TestCase):
         )
         self.assertTrue(Producto.objects.filter(nombre__icontains="tablet").exists())
         self.assertTrue(Producto.objects.filter(nombre__icontains="impresora").exists())
-        self.assertIn("12 creados, 0 ya existentes", output.getvalue())
+        self.assertIn("30 creados, 0 ya existentes", output.getvalue())
 
     def test_skips_existing_names_without_overwriting_and_is_idempotent(self):
         existing = Producto.objects.create(

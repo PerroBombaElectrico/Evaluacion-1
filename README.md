@@ -104,15 +104,15 @@ python manage.py migrate
 
 ## Cargar inventario de muestra
 
-Ejecuta el comando desde la raíz del proyecto para agregar 12 productos de tecnología y oficina:
+Ejecuta el comando desde la raíz del proyecto para agregar 30 productos variados de tecnología, oficina, papelería, redes y equipamiento:
 
 ```bash
 python manage.py seed_inventario
 ```
 
-El comando omite los productos que ya existan con el mismo nombre y no modifica sus datos. Incluye cuatro productos con stock crítico (entre 2 y 7 unidades) para probar las alertas de reposición.
+El comando omite los productos que ya existan con el mismo nombre y no modifica sus datos. Incluye varios productos con stock crítico para probar las alertas de reposición.
 
-La API también ejecuta esta carga idempotente automáticamente al consultar `GET /api/productos/` cuando hay dos productos o menos. No requiere acceso a archivos `.env` del entorno local.
+La API también ejecuta esta carga idempotente automáticamente al consultar `GET /api/productos/` cuando hay menos de 25 productos. No requiere acceso a archivos `.env` del entorno local. El cliente ofrece filtros por categoría que se combinan con búsqueda y stock para actualizar la tabla, indicadores y gráficos.
 
 ## Crear superusuario
 
