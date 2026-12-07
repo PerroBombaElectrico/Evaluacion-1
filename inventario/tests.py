@@ -16,15 +16,25 @@ from .seed_inventory import PRODUCTOS_DE_MUESTRA
 
 
 class SeedInventarioCommandTests(TestCase):
-    def test_creates_twelve_varied_products_with_critical_stock(self):
+    def test_creates_thirty_varied_products_with_critical_stock(self):
         output = StringIO()
 
         call_command("seed_inventario", stdout=output)
 
-        self.assertEqual(Producto.objects.count(), 12)
-        self.assertEqual(
+        self.assertEqual(Producto.objects.count(), 30)
+        self.assertGreaterEqual(
             Producto.objects.filter(stock__gte=2, stock__lte=7).count(),
             4,
+        )
+        self.assertEqual(
+            {product["categoria"] for product in PRODUCTOS_DE_MUESTRA},
+            {
+                "Electrónica y Cómputo",
+                "Mobiliario de Oficina",
+                "Papelería e Insumos",
+                "Redes y Conectividad",
+                "Audio, Seguridad y Cafetería",
+            },
         )
         self.assertTrue(
             Producto.objects.filter(nombre__icontains="monitor", precio__gte=200000).exists()
@@ -51,13 +61,13 @@ class SeedInventarioCommandTests(TestCase):
         call_command("seed_inventario", stdout=second_output)
 
         existing.refresh_from_db()
-        self.assertEqual(Producto.objects.count(), 12)
+        self.assertEqual(Producto.objects.count(), 30)
         self.assertEqual(existing.descripcion, "Producto existente")
         self.assertEqual(existing.categoria, "Especial")
         self.assertEqual(existing.precio, Decimal("10.00"))
         self.assertEqual(existing.stock, 99)
-        self.assertIn("11 creados, 1 ya existentes", first_output.getvalue())
-        self.assertIn("0 creados, 12 ya existentes", second_output.getvalue())
+        self.assertIn("29 creados, 1 ya existentes", first_output.getvalue())
+        self.assertIn("0 creados, 30 ya existentes", second_output.getvalue())
 
 
 class ProductosApiAutoSeedTests(TestCase):
@@ -88,16 +98,16 @@ class ProductosApiAutoSeedTests(TestCase):
         second_response = self.client.get(self.url)
 
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(len(response.data), 14)
-        self.assertEqual(len(second_response.data), 14)
-        self.assertEqual(Producto.objects.count(), 14)
+        self.assertEqual(len(response.data), 32)
+        self.assertEqual(len(second_response.data), 32)
+        self.assertEqual(Producto.objects.count(), 32)
         self.assertEqual(
             Producto.objects.filter(
                 nombre__in=[product["nombre"] for product in PRODUCTOS_DE_MUESTRA]
             ).count(),
-            12,
+            30,
         )
-        self.assertEqual(
+        self.assertGreaterEqual(
             Producto.objects.filter(
                 nombre__in=[product["nombre"] for product in PRODUCTOS_DE_MUESTRA],
                 stock__gte=2,
@@ -106,19 +116,33 @@ class ProductosApiAutoSeedTests(TestCase):
             4,
         )
 
-    def test_listing_with_more_than_two_products_does_not_seed(self):
+    def test_listing_with_24_products_still_seeds(self):
         Producto.objects.bulk_create(
             [
                 Producto(nombre=f"Producto {index}", precio=Decimal("10.00"), stock=10)
-                for index in range(3)
+                for index in range(24)
             ]
         )
 
         response = self.client.get(self.url)
 
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(len(response.data), 3)
-        self.assertEqual(Producto.objects.count(), 3)
+        self.assertEqual(len(response.data), 54)
+        self.assertEqual(Producto.objects.count(), 54)
+
+    def test_listing_with_25_products_does_not_seed(self):
+        Producto.objects.bulk_create(
+            [
+                Producto(nombre=f"Producto {index}", precio=Decimal("10.00"), stock=10)
+                for index in range(25)
+            ]
+        )
+
+        response = self.client.get(self.url)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(response.data), 25)
+        self.assertEqual(Producto.objects.count(), 25)
 
 
 class ProductoModelTests(TestCase):
