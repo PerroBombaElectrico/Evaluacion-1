@@ -258,7 +258,7 @@ class AnalisisInventarioApiTests(TestCase):
         self.assertEqual(response.json()["error"], "GEMINI_API_KEY no está configurada.")
 
     @patch("inventario.api_views.requests.post")
-    @patch.dict("os.environ", {"GEMINI_API_KEY": "test-key"})
+    @patch.dict("os.environ", {"GEMINI_API_KEY": " test-key "})
     def test_returns_ai_analysis_and_real_inventory_metrics(self, post):
         Producto.objects.create(nombre="Teclado", precio=Decimal("20.00"), stock=4)
         upstream = Mock()
@@ -301,15 +301,16 @@ class AnalisisInventarioApiTests(TestCase):
 
     @patch("inventario.api_views.requests.post")
     @patch.dict("os.environ", {"GEMINI_API_KEY": "test-key"})
-    def test_upstream_quota_error_returns_429(self, post):
+    def test_upstream_quota_error_returns_status_and_response_body(self, post):
         Producto.objects.create(nombre="Teclado", precio=Decimal("20.00"), stock=4)
-        upstream = Mock(status_code=429, ok=False)
+        upstream = Mock(status_code=429, ok=False, text='{"error":"quota exceeded"}')
         post.return_value = upstream
 
         response = self.client.post(self.url, {}, format="json")
 
-        self.assertEqual(response.status_code, 429)
-        self.assertEqual(response.data["error"]["code"], "ai_quota_exceeded")
+        self.assertEqual(response.status_code, 500)
+        self.assertEqual(response.json()["status_code"], 429)
+        self.assertEqual(response.json()["response"], '{"error":"quota exceeded"}')
 
     @patch("inventario.api_views.requests.post")
     @patch.dict("os.environ", {"GEMINI_API_KEY": "test-key"})
@@ -324,20 +325,44 @@ class AnalisisInventarioApiTests(TestCase):
             response.json()["error"],
             "upstream timed out; key=[redacted]",
         )
+        self.assertNotIn("traceback", response.json())
 
     @patch("inventario.api_views.requests.post")
     @patch.dict("os.environ", {"GEMINI_API_KEY": "test-key"})
     def test_upstream_http_error_returns_json_internal_server_error(self, post):
         Producto.objects.create(nombre="Teclado", precio=Decimal("20.00"), stock=4)
-        post.return_value = Mock(status_code=403, ok=False)
+        post.return_value = Mock(
+            status_code=403,
+            ok=False,
+            text="Invalid API key test-key",
+        )
 
         response = self.client.post(self.url, {}, format="json")
 
         self.assertEqual(response.status_code, 500)
         self.assertEqual(
-            response.json()["error"],
-            "Gemini rechazó la solicitud con HTTP 403.",
+            response.json()["status_code"],
+            403,
         )
+        self.assertEqual(response.json()["response"], "Invalid API key [redacted]")
+
+    @patch("inventario.api_views.requests.post")
+    @patch.dict("os.environ", {"GEMINI_API_KEY": "test-key"})
+    def test_staff_gets_redacted_traceback_when_analysis_raises(self, post):
+        Producto.objects.create(nombre="Teclado", precio=Decimal("20.00"), stock=4)
+        staff = get_user_model().objects.create_user(
+            username="staff-analyst",
+            password="pass123",
+            is_staff=True,
+        )
+        self.client.force_authenticate(staff)
+        post.side_effect = RuntimeError("request failed with test-key")
+
+        response = self.client.post(self.url, {}, format="json")
+
+        self.assertEqual(response.status_code, 500)
+        self.assertIn("RuntimeError: request failed with [redacted]", response.json()["traceback"])
+        self.assertNotIn("test-key", response.json()["traceback"])
 
 
 class PublicServiceEndpointTests(TestCase):

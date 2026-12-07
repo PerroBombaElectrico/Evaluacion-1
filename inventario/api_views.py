@@ -1,6 +1,7 @@
 import json
 import logging
 import os
+import traceback
 from decimal import Decimal
 
 import requests
@@ -18,6 +19,14 @@ from .serializers import (
 )
 
 logger = logging.getLogger(__name__)
+
+
+def _redact_sensitive_values(value):
+    for secret_name in ("GEMINI_API_KEY", "DATABASE_URL", "SECRET_KEY"):
+        secret = os.environ.get(secret_name, "").strip()
+        if secret:
+            value = value.replace(secret, "[redacted]")
+    return value
 
 
 class ProductoViewSet(viewsets.ModelViewSet):
@@ -53,8 +62,7 @@ class CurrentUserView(APIView):
 class AnalisisInventarioView(APIView):
     permission_classes = (IsAuthenticated,)
 
-    def post(self, _request):
-        api_key = None
+    def post(self, request):
         try:
             productos = list(Producto.objects.all())
             if not productos:
@@ -68,7 +76,7 @@ class AnalisisInventarioView(APIView):
                     status=400,
                 )
 
-            api_key = os.environ.get("GEMINI_API_KEY")
+            api_key = os.environ.get("GEMINI_API_KEY", "").strip()
             if not api_key:
                 raise RuntimeError("GEMINI_API_KEY no está configurada.")
 
@@ -111,19 +119,20 @@ class AnalisisInventarioView(APIView):
                 json={"contents": [{"parts": [{"text": prompt}]}]},
                 timeout=8,
             )
-            if upstream.status_code == 429:
-                return Response(
-                    {
-                        "error": {
-                            "code": "ai_quota_exceeded",
-                            "detail": "Se alcanzó el límite de solicitudes del servicio de IA.",
-                        }
-                    },
-                    status=429,
-                )
             if not upstream.ok:
-                raise RuntimeError(
-                    f"Gemini rechazó la solicitud con HTTP {upstream.status_code}."
+                response_text = _redact_sensitive_values(upstream.text)
+                logger.error(
+                    "Gemini inventory analysis returned HTTP %s: %s",
+                    upstream.status_code,
+                    response_text,
+                )
+                return JsonResponse(
+                    {
+                        "error": "La API de Gemini rechazó la solicitud.",
+                        "status_code": upstream.status_code,
+                        "response": response_text,
+                    },
+                    status=500,
                 )
 
             content = upstream.json()["candidates"][0]["content"]["parts"][0]["text"]
@@ -139,10 +148,13 @@ class AnalisisInventarioView(APIView):
                 raise ValueError("Unexpected analysis structure")
             return Response({"metricas": metrics, "analisis": analysis})
         except Exception as error:
-            error_message = str(error) or "Error inesperado en el análisis de inventario."
-            for secret_name in ("GEMINI_API_KEY", "DATABASE_URL", "SECRET_KEY"):
-                secret = os.environ.get(secret_name)
-                if secret:
-                    error_message = error_message.replace(secret, "[redacted]")
+            error_message = _redact_sensitive_values(
+                str(error) or "Error inesperado en el análisis de inventario."
+            )
             logger.error("Gemini inventory analysis failed: %s", error_message)
-            return JsonResponse({"error": error_message}, status=500)
+            error_response = {"error": error_message}
+            if request.user.is_staff or request.user.is_superuser:
+                error_response["traceback"] = _redact_sensitive_values(
+                    traceback.format_exc()
+                )
+            return JsonResponse(error_response, status=500)
