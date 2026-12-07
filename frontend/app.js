@@ -349,7 +349,19 @@ async function responseData(response) {
         throw new Error(`La API devolvió una respuesta inválida (HTTP ${response.status}).`);
     }
     if (!response.ok) {
-        throw new Error(data.error?.detail || data.detail || `Error de la API (HTTP ${response.status}).`);
+        const errorMessage = [
+            typeof data.error === "string" ? data.error : data.error?.detail,
+            data.message,
+            data.detail
+        ].find((message) => typeof message === "string" && message.trim());
+        const responseMessage = typeof data.response === "string" ? data.response.trim() : "";
+        const details = [errorMessage, responseMessage].filter(Boolean).join(" — ");
+        const upstreamStatus = Number.isInteger(data.status_code) && data.status_code !== response.status
+            ? `; Gemini HTTP ${data.status_code}`
+            : "";
+        throw new Error(
+            `Error de la API (HTTP ${response.status}${upstreamStatus})${details ? `: ${details}` : "."}`
+        );
     }
     return data;
 }
