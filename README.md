@@ -314,3 +314,14 @@ La configuración recomendada es:
 ## Nota final
 
 La lógica principal está enfocada en un flujo realista y seguro de ventas, evitando confiar en valores enviados desde el navegador y calculando los totales en el servidor.
+
+## Declaración de Uso de Inteligencia Artificial
+
+En el desarrollo de este proyecto se utilizaron herramientas de inteligencia artificial generativa como apoyo técnico, manteniendo la supervisión y validación humana en cada etapa:
+
+* **Herramientas utilizadas:**
+  * **GitHub Copilot (modo Agent):** Apoyo en la refactorización de lógica frontend (`app.js`, `styles.css`), implementación de la barra de filtros por categoría sincronizada con Chart.js, generación del catálogo semilla multicategoría (`seed_inventario.py`) y actualización de pruebas unitarias.
+  * **Google Gemini (conversacional y API `gemini-3.5-flash-lite`):** Apoyo en el diseño de arquitectura REST, depuración de estados HTTP, estructuración de documentación técnica y motor conversacional integrado en el endpoint `/api/chat-inventario/`.
+* **Proceso de validación y control:**
+  * Todo código sugerido fue inspeccionado manualmente antes de integrarse al repositorio, asegurando el aislamiento de secretos en variables de entorno (`.env`) y la compatibilidad con el esquema de PostgreSQL en Supabase.
+  * Se ejecutaron pruebas unitarias en Django, verificación de endpoints mediante `curl` (`200 OK`, `400 Bad Request`, `401 Unauthorized`) y pruebas funcionales de interfaz directamente sobre el despliegue en Vercel.
