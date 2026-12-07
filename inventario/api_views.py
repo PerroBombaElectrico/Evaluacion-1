@@ -115,7 +115,7 @@ class AnalisisInventarioView(APIView):
             )
             upstream = requests.post(
                 "https://generativelanguage.googleapis.com/v1beta/models/"
-                f"gemini-2.5-flash:generateContent?key={api_key}",
+                f"gemini-3.5-flash-lite:generateContent?key={api_key}",
                 json={"contents": [{"parts": [{"text": prompt}]}]},
                 timeout=8,
             )

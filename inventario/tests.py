@@ -288,7 +288,7 @@ class AnalisisInventarioApiTests(TestCase):
         self.assertEqual(
             post.call_args.args[0],
             "https://generativelanguage.googleapis.com/v1beta/models/"
-            "gemini-2.5-flash:generateContent?key=test-key",
+            "gemini-3.5-flash-lite:generateContent?key=test-key",
         )
         payload = post.call_args.kwargs["json"]
         self.assertEqual(list(payload), ["contents"])
