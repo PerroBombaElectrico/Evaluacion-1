@@ -5,10 +5,10 @@ const THEME_STORAGE_KEY = "inventory_theme";
 const THEMES = [
     { id: "light", name: "Clásico SaaS", mode: "Día", color: "#2563EB" },
     { id: "dark", name: "Bodega Nocturna", mode: "Noche", color: "#3B82F6" },
-    { id: "emerald", name: "Stockwise Esmeralda", mode: "Día", color: "#059669" },
+    { id: "emerald", name: "Esmeralda", mode: "Día", color: "#059669" },
     { id: "midnight", name: "Midnight Indigo", mode: "Noche", color: "#6366F1" },
     { id: "sand", name: "Arena Cálida", mode: "Día", color: "#EA580C" },
-    { id: "slate-night", name: "GitHub Slate Night", mode: "Noche", color: "#38BDF8" },
+    { id: "slate-night", name: "Slate Night", mode: "Noche", color: "#38BDF8" },
     { id: "forest-dark", name: "Bosque Nocturno", mode: "Noche", color: "#10B981" }
 ];
 const loginPanel = document.querySelector("#login-panel");
@@ -107,9 +107,14 @@ function renderThemeOptions() {
 }
 
 function chartThemeColors() {
-    const styles = getComputedStyle(document.documentElement);
-    const read = (name) => styles.getPropertyValue(name).trim();
-    return {
+    const probe = document.createElement("span");
+    probe.style.cssText = "position:absolute;visibility:hidden;pointer-events:none;";
+    document.body.append(probe);
+    const read = (name) => {
+        probe.style.color = `var(${name})`;
+        return getComputedStyle(probe).color;
+    };
+    const colors = {
         primary: read("--primary"),
         text: read("--text-muted"),
         grid: read("--chart-grid"),
@@ -120,8 +125,12 @@ function chartThemeColors() {
         good: read("--accent-good"),
         warning: read("--accent-warning"),
         danger: read("--accent-danger"),
-        violet: read("--accent-violet")
+        violet: read("--accent-violet"),
+        cyan: read("--accent-cyan"),
+        pink: read("--accent-pink")
     };
+    probe.remove();
+    return colors;
 }
 
 function updateChartsTheme() {
@@ -151,8 +160,8 @@ function updateChartsTheme() {
             colors.violet,
             colors.good,
             colors.warning,
-            "#06b6d4",
-            "#f472b6"
+            colors.cyan,
+            colors.pink
         ];
         valueChart.update("none");
     }
@@ -486,7 +495,7 @@ function renderCharts(items) {
             labels,
             datasets: [{
                 data: values,
-                backgroundColor: [colors.primary, colors.violet, colors.good, colors.warning, "#06b6d4", "#f472b6"],
+                backgroundColor: [colors.primary, colors.violet, colors.good, colors.warning, colors.cyan, colors.pink],
                 borderColor: colors.card,
                 borderWidth: 3,
                 hoverOffset: 5

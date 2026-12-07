@@ -26,6 +26,8 @@
     --accent-danger-soft: #FEF2F2;
     --accent-violet: #8B5CF6;
     --accent-violet-soft: #F5F3FF;
+    --accent-cyan: #06B6D4;
+    --accent-pink: #F472B6;
     --chart-grid: color-mix(in srgb, var(--border) 82%, transparent);
     --chart-tooltip-bg: var(--text-main);
     --chart-tooltip-text: var(--bg-card);
@@ -59,6 +61,7 @@
     --text-muted: #A1A1AA;
     --primary: #3B82F6;
     --primary-soft: rgba(59, 130, 246, 0.15);
+    --primary-on: #09090B;
 }
 
 [data-theme="emerald"] {
@@ -70,6 +73,7 @@
     --text-muted: #4B5563;
     --primary: #059669;
     --primary-soft: #ECFDF5;
+    --primary-on: #022C22;
 }
 
 [data-theme="midnight"] {
@@ -81,6 +85,7 @@
     --text-muted: #9CA3AF;
     --primary: #6366F1;
     --primary-soft: rgba(99, 102, 241, 0.15);
+    --primary-on: #0B0F19;
 }
 
 [data-theme="sand"] {
@@ -92,6 +97,7 @@
     --text-muted: #78716C;
     --primary: #EA580C;
     --primary-soft: #FFF7ED;
+    --primary-on: #1C1917;
 }
 
 [data-theme="slate-night"] {
@@ -103,6 +109,7 @@
     --text-muted: #94A3B8;
     --primary: #38BDF8;
     --primary-soft: rgba(56, 189, 248, 0.15);
+    --primary-on: #0F172A;
 }
 
 [data-theme="forest-dark"] {
@@ -114,6 +121,7 @@
     --text-muted: #86A899;
     --primary: #10B981;
     --primary-soft: rgba(16, 185, 129, 0.15);
+    --primary-on: #0A110E;
 }
 
 [data-theme="dark"], [data-theme="midnight"], [data-theme="slate-night"], [data-theme="forest-dark"] {
@@ -126,6 +134,8 @@
     --accent-danger-text: #FCA5A5;
     --accent-danger-soft: rgba(239, 68, 68, 0.15);
     --accent-violet-soft: rgba(139, 92, 246, 0.15);
+    --accent-cyan: #67E8F9;
+    --accent-pink: #F9A8D4;
 }
 
 * { box-sizing: border-box; }
@@ -551,6 +561,7 @@ input::placeholder, textarea::placeholder { color: var(--text-soft); }
     white-space: nowrap;
 }
 .inventory-table th:first-child, .inventory-table td:first-child { padding-left: 22px; }
+.inventory-table th:last-child { position: relative; }
 .inventory-table th:last-child, .inventory-table td:last-child { padding-right: 22px; text-align: right; }
 .inventory-table td { border-bottom: 1px solid var(--border-soft); color: var(--text-muted); font-size: 11px; padding: 13px 18px; vertical-align: middle; }
 .inventory-table tbody tr { transition: background .14s ease; }
