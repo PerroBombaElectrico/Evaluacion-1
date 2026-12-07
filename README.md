@@ -102,6 +102,16 @@ GEMINI_API_KEY=tu-clave-de-gemini
 python manage.py migrate
 ```
 
+## Cargar inventario de muestra
+
+Ejecuta el comando desde la raíz del proyecto para agregar 12 productos de tecnología y oficina:
+
+```bash
+python manage.py seed_inventario
+```
+
+El comando omite los productos que ya existan con el mismo nombre y no modifica sus datos. Incluye cuatro productos con stock crítico (entre 2 y 7 unidades) para probar las alertas de reposición.
+
 ## Crear superusuario
 
 ```bash

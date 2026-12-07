@@ -1,8 +1,10 @@
 from decimal import Decimal
+from io import StringIO
 from unittest.mock import Mock, patch
 
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
+from django.core.management import call_command
 from django.test import TestCase
 from django.urls import reverse
 import requests
@@ -10,6 +12,51 @@ from rest_framework.test import APIClient
 
 from .forms import ProductoForm, ReporteVentasForm
 from .models import DetalleVenta, Producto, Venta
+
+
+class SeedInventarioCommandTests(TestCase):
+    def test_creates_twelve_varied_products_with_critical_stock(self):
+        output = StringIO()
+
+        call_command("seed_inventario", stdout=output)
+
+        self.assertEqual(Producto.objects.count(), 12)
+        self.assertEqual(
+            Producto.objects.filter(stock__gte=2, stock__lte=7).count(),
+            4,
+        )
+        self.assertTrue(
+            Producto.objects.filter(nombre__icontains="monitor", precio__gte=200000).exists()
+        )
+        self.assertTrue(
+            Producto.objects.filter(nombre__icontains="silla", precio__gte=150000).exists()
+        )
+        self.assertTrue(Producto.objects.filter(nombre__icontains="tablet").exists())
+        self.assertTrue(Producto.objects.filter(nombre__icontains="impresora").exists())
+        self.assertIn("12 creados, 0 ya existentes", output.getvalue())
+
+    def test_skips_existing_names_without_overwriting_and_is_idempotent(self):
+        existing = Producto.objects.create(
+            nombre="Monitor 27 pulgadas QHD IPS",
+            descripcion="Producto existente",
+            categoria="Especial",
+            precio=Decimal("10.00"),
+            stock=99,
+        )
+        first_output = StringIO()
+        second_output = StringIO()
+
+        call_command("seed_inventario", stdout=first_output)
+        call_command("seed_inventario", stdout=second_output)
+
+        existing.refresh_from_db()
+        self.assertEqual(Producto.objects.count(), 12)
+        self.assertEqual(existing.descripcion, "Producto existente")
+        self.assertEqual(existing.categoria, "Especial")
+        self.assertEqual(existing.precio, Decimal("10.00"))
+        self.assertEqual(existing.stock, 99)
+        self.assertIn("11 creados, 1 ya existentes", first_output.getvalue())
+        self.assertIn("0 creados, 12 ya existentes", second_output.getvalue())
 
 
 class ProductoModelTests(TestCase):
