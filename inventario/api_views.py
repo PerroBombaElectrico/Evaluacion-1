@@ -37,6 +37,18 @@ class DetalleVentaViewSet(viewsets.ModelViewSet):
     permission_classes = (IsAuthenticated,)
 
 
+class CurrentUserView(APIView):
+    permission_classes = (IsAuthenticated,)
+
+    def get(self, request):
+        return Response(
+            {
+                "is_staff": request.user.is_staff,
+                "is_superuser": request.user.is_superuser,
+            }
+        )
+
+
 class AnalisisInventarioView(APIView):
     permission_classes = (IsAuthenticated,)
 

@@ -7,6 +7,7 @@ from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 
 from inventario.api_views import (
     AnalisisInventarioView,
+    CurrentUserView,
     DetalleVentaViewSet,
     ProductoViewSet,
     VentaViewSet,
@@ -21,6 +22,7 @@ urlpatterns = [
     path("admin/", admin.site.urls),
     path("api/token/", TokenObtainPairView.as_view(), name="token_obtain_pair"),
     path("api/token/refresh/", TokenRefreshView.as_view(), name="token_refresh"),
+    path("api/me/", CurrentUserView.as_view(), name="current-user"),
     path(
         "api/analisis-inventario/",
         AnalisisInventarioView.as_view(),

@@ -39,12 +39,14 @@
                     <h2 id="inventory-title">Inventario</h2>
                 </div>
                 <div class="toolbar">
+                    <a id="admin-panel-link" class="admin-link" target="_blank" rel="noopener noreferrer" hidden>Panel Admin</a>
                     <button id="reload-products" class="button-secondary" type="button">Actualizar</button>
                     <button id="create-product" class="button-secondary" type="button">Nuevo producto</button>
                     <button id="analyze-inventory" type="button">Analizar inventario con IA</button>
                     <button id="logout" class="button-quiet" type="button">Cerrar sesión</button>
                 </div>
             </div>
+            <p id="admin-status" class="status" role="status" aria-live="polite"></p>
             <p id="inventory-status" class="status" role="status" aria-live="polite"></p>
 
             <div class="filter-row">
@@ -99,7 +101,7 @@
                 <div id="analysis-result"></div>
             </section>
         </section>
-        <footer>La clave de Groq permanece en el backend y nunca se envía al navegador.</footer>
+        <footer>La clave de Gemini permanece en el backend y nunca se envía al navegador.</footer>
     </main>
 </body>
 </html>

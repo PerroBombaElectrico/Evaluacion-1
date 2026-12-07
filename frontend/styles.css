@@ -29,6 +29,19 @@ button:disabled { cursor: wait; opacity: .65; }
 .button-secondary:hover { background: #dce6f8; }
 .button-quiet { background: transparent; color: #475569; }
 .button-quiet:hover { background: #eef2f8; }
+.admin-link {
+    align-items: center;
+    background: #e8eefb;
+    border-radius: .55rem;
+    color: #2048a0;
+    display: inline-flex;
+    font-weight: 650;
+    justify-content: center;
+    min-height: 2.65rem;
+    padding: .65rem 1rem;
+    text-decoration: none;
+}
+.admin-link:hover { background: #dce6f8; }
 
 .shell { margin: 0 auto; max-width: 1180px; padding: 3rem 1.25rem; }
 .page-header { margin: 0 auto 2rem; max-width: 720px; text-align: center; }

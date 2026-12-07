@@ -5,6 +5,8 @@ const inventoryPanel = document.querySelector("#inventory-panel");
 const loginForm = document.querySelector("#login-form");
 const loginStatus = document.querySelector("#login-status");
 const inventoryStatus = document.querySelector("#inventory-status");
+const adminStatus = document.querySelector("#admin-status");
+const adminPanelLink = document.querySelector("#admin-panel-link");
 const analysisPanel = document.querySelector("#analysis-panel");
 const analysisStatus = document.querySelector("#analysis-status");
 const analysisResult = document.querySelector("#analysis-result");
@@ -31,6 +33,7 @@ function setSessionActive(active) {
 function clearSession() {
     sessionStorage.removeItem(ACCESS_TOKEN_KEY);
     sessionStorage.removeItem(REFRESH_TOKEN_KEY);
+    clearAdminPanelAccess();
     products = [];
     closeEditor();
     analysisPanel.hidden = true;
@@ -92,6 +95,33 @@ async function responseData(response) {
         throw new Error(data.error?.detail || data.detail || `Error de la API (HTTP ${response.status}).`);
     }
     return data;
+}
+
+function clearAdminPanelAccess() {
+    adminPanelLink.hidden = true;
+    adminPanelLink.removeAttribute("href");
+    showStatus(adminStatus, "");
+}
+
+async function updateAdminPanelAccess() {
+    clearAdminPanelAccess();
+    try {
+        const response = await apiFetch("/api/me/");
+        const user = await responseData(response);
+        if (typeof user.is_staff !== "boolean" || typeof user.is_superuser !== "boolean") {
+            throw new Error("La API devolvió permisos de usuario inválidos.");
+        }
+        if (user.is_staff || user.is_superuser) {
+            adminPanelLink.href = `${API_BASE_URL}/admin/`;
+            adminPanelLink.hidden = false;
+        }
+    } catch (error) {
+        showStatus(
+            adminStatus,
+            `No se pudo comprobar el acceso al panel de administración: ${error.message}`,
+            "error"
+        );
+    }
 }
 
 function formatCurrency(value) {
@@ -292,7 +322,7 @@ loginForm.addEventListener("submit", async (event) => {
         sessionStorage.setItem(REFRESH_TOKEN_KEY, data.refresh);
         loginForm.reset();
         setSessionActive(true);
-        await loadProducts();
+        await Promise.all([loadProducts(), updateAdminPanelAccess()]);
     } catch (error) {
         showStatus(loginStatus, error.message || "No fue posible conectar con la API.", "error");
     } finally {
@@ -306,6 +336,7 @@ document.querySelector("#cancel-edit").addEventListener("click", closeEditor);
 document.querySelector("#logout").addEventListener("click", () => {
     sessionStorage.removeItem(ACCESS_TOKEN_KEY);
     sessionStorage.removeItem(REFRESH_TOKEN_KEY);
+    clearAdminPanelAccess();
     products = [];
     productList.replaceChildren();
     closeEditor();
@@ -378,4 +409,5 @@ document.querySelector("#analyze-inventory").addEventListener("click", async (ev
 if (sessionStorage.getItem(ACCESS_TOKEN_KEY)) {
     setSessionActive(true);
     loadProducts();
+    updateAdminPanelAccess();
 }

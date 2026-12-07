@@ -168,6 +168,70 @@ class VentaModelTests(TestCase):
         self.assertTrue(venta.numero_venta.startswith("VT"))
 
 
+class CurrentUserApiTests(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+        self.url = reverse("current-user")
+
+    def test_requires_authentication(self):
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 401)
+
+    def test_returns_staff_flags_for_authenticated_user(self):
+        user = get_user_model().objects.create_user(
+            username="staff-user",
+            password="pass123",
+            is_staff=True,
+        )
+        self.client.force_authenticate(user=user)
+
+        response = self.client.get(self.url)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data, {"is_staff": True, "is_superuser": False})
+
+    def test_returns_false_flags_for_regular_user(self):
+        user = get_user_model().objects.create_user(
+            username="regular-user",
+            password="pass123",
+        )
+        self.client.force_authenticate(user=user)
+
+        response = self.client.get(self.url)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data, {"is_staff": False, "is_superuser": False})
+
+    def test_returns_superuser_flags(self):
+        user = get_user_model().objects.create_superuser(
+            username="admin-user",
+            email="admin@example.com",
+            password="pass123",
+        )
+        self.client.force_authenticate(user=user)
+
+        response = self.client.get(self.url)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data, {"is_staff": True, "is_superuser": True})
+
+
+class AdminUserManagementTests(TestCase):
+    def test_staff_can_open_django_user_management(self):
+        admin_user = get_user_model().objects.create_superuser(
+            username="admin-user",
+            email="admin@example.com",
+            password="pass123",
+        )
+        self.client.force_login(admin_user)
+
+        user_list = self.client.get(reverse("admin:auth_user_changelist"))
+        user_add = self.client.get(reverse("admin:auth_user_add"))
+
+        self.assertEqual(user_list.status_code, 200)
+        self.assertEqual(user_add.status_code, 200)
+
+
 class AnalisisInventarioApiTests(TestCase):
     def setUp(self):
         self.client = APIClient()
