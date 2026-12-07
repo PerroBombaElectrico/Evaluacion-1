@@ -220,6 +220,18 @@
         </section>
 
         <section class="analytics-section" aria-label="Gráficos del inventario">
+            <div class="chart-filters">
+                <label class="filter-field" for="analytics-filter">
+                    <span>Filtrar gráficos y tabla</span>
+                    <select id="analytics-filter">
+                        <option value="all">Todos</option>
+                        <option value="critical">Solo stock crítico</option>
+                        <option value="out">Sin stock</option>
+                        <option value="value">Mayor valor</option>
+                        <option value="name">Nombre A–Z</option>
+                    </select>
+                </label>
+            </div>
             <article class="surface-card chart-card">
                 <div class="card-heading">
                     <div><h2>Stock disponible</h2><p>Unidades por producto</p></div>
@@ -229,11 +241,15 @@
             </article>
             <article class="surface-card chart-card">
                 <div class="card-heading">
-                    <div><h2>Valor del inventario</h2><p>Distribución por producto</p></div>
-                    <span class="chart-badge"><i class="legend-dot violet-dot"></i> Valor</span>
+                    <div><h2>Estado del stock</h2><p>Productos saludables y críticos</p></div>
+                    <span class="chart-badge"><i class="legend-dot violet-dot"></i> Distribución</span>
                 </div>
-                <div class="chart-wrap"><canvas id="value-chart" aria-label="Gráfico del valor por producto"></canvas></div>
+                <div class="chart-wrap"><canvas id="stock-status-chart" aria-label="Gráfico de distribución entre stock saludable y crítico"></canvas></div>
             </article>
+            <div id="chart-state" class="chart-state" role="status" aria-live="polite" hidden>
+                <span id="chart-state-spinner" class="spinner chart-state-spinner" aria-hidden="true" hidden></span>
+                <span id="chart-state-message"></span>
+            </div>
         </section>
 
         <section class="surface-card inventory-section" aria-labelledby="inventory-title">

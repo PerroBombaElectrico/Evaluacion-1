@@ -12,6 +12,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from .models import DetalleVenta, Producto, Venta
+from .seed_inventory import seed_sample_products_if_inventory_is_sparse
 from .serializers import (
     DetalleVentaSerializer,
     ProductoSerializer,
@@ -64,6 +65,10 @@ class ProductoViewSet(viewsets.ModelViewSet):
     queryset = Producto.objects.all()
     serializer_class = ProductoSerializer
     permission_classes = (IsAuthenticated,)
+
+    def list(self, request, *args, **kwargs):
+        seed_sample_products_if_inventory_is_sparse()
+        return super().list(request, *args, **kwargs)
 
 
 class VentaViewSet(viewsets.ModelViewSet):

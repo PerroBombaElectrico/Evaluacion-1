@@ -12,6 +12,7 @@ from rest_framework.test import APIClient
 
 from .forms import ProductoForm, ReporteVentasForm
 from .models import DetalleVenta, Producto, Venta
+from .seed_inventory import PRODUCTOS_DE_MUESTRA
 
 
 class SeedInventarioCommandTests(TestCase):
@@ -37,7 +38,7 @@ class SeedInventarioCommandTests(TestCase):
 
     def test_skips_existing_names_without_overwriting_and_is_idempotent(self):
         existing = Producto.objects.create(
-            nombre="Monitor 27 pulgadas QHD IPS",
+            nombre="Monitor 27 pulgadas 4K UHD IPS",
             descripcion="Producto existente",
             categoria="Especial",
             precio=Decimal("10.00"),
@@ -57,6 +58,67 @@ class SeedInventarioCommandTests(TestCase):
         self.assertEqual(existing.stock, 99)
         self.assertIn("11 creados, 1 ya existentes", first_output.getvalue())
         self.assertIn("0 creados, 12 ya existentes", second_output.getvalue())
+
+
+class ProductosApiAutoSeedTests(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+        self.client.force_authenticate(
+            get_user_model().objects.create_user(username="inventory-reader", password="pass123")
+        )
+        self.url = reverse("producto-list")
+
+    def test_listing_with_two_products_seeds_missing_sample_products_once(self):
+        Producto.objects.create(
+            nombre="Laptop existente",
+            descripcion="No debe modificarse",
+            categoria="Tecnología",
+            precio=Decimal("1000.00"),
+            stock=5,
+        )
+        Producto.objects.create(
+            nombre="Mouse existente",
+            descripcion="Tampoco debe modificarse",
+            categoria="Tecnología",
+            precio=Decimal("20.00"),
+            stock=40,
+        )
+
+        response = self.client.get(self.url)
+        second_response = self.client.get(self.url)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(response.data), 14)
+        self.assertEqual(len(second_response.data), 14)
+        self.assertEqual(Producto.objects.count(), 14)
+        self.assertEqual(
+            Producto.objects.filter(
+                nombre__in=[product["nombre"] for product in PRODUCTOS_DE_MUESTRA]
+            ).count(),
+            12,
+        )
+        self.assertEqual(
+            Producto.objects.filter(
+                nombre__in=[product["nombre"] for product in PRODUCTOS_DE_MUESTRA],
+                stock__gte=2,
+                stock__lte=7,
+            ).count(),
+            4,
+        )
+
+    def test_listing_with_more_than_two_products_does_not_seed(self):
+        Producto.objects.bulk_create(
+            [
+                Producto(nombre=f"Producto {index}", precio=Decimal("10.00"), stock=10)
+                for index in range(3)
+            ]
+        )
+
+        response = self.client.get(self.url)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(response.data), 3)
+        self.assertEqual(Producto.objects.count(), 3)
 
 
 class ProductoModelTests(TestCase):

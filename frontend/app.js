@@ -27,9 +27,13 @@ const userAvatar = document.querySelector("#user-avatar");
 const apiStatusDot = document.querySelector("#api-status-dot");
 const apiStatusText = document.querySelector("#api-status-text");
 const productFilter = document.querySelector("#product-filter");
+const analyticsFilter = document.querySelector("#analytics-filter");
 const productSearch = document.querySelector("#product-search");
 const productList = document.querySelector("#product-list");
 const productEmpty = document.querySelector("#product-empty");
+const chartState = document.querySelector("#chart-state");
+const chartStateSpinner = document.querySelector("#chart-state-spinner");
+const chartStateMessage = document.querySelector("#chart-state-message");
 const productForm = document.querySelector("#product-form");
 const productDialog = document.querySelector("#product-dialog");
 const saveProductButton = document.querySelector("#save-product");
@@ -55,7 +59,7 @@ let editingProductId = null;
 let deletingProduct = null;
 let analysisPayload = null;
 let stockChart = null;
-let valueChart = null;
+let stockStatusChart = null;
 
 function showStatus(element, message, kind = "") {
     element.textContent = message;
@@ -125,9 +129,6 @@ function chartThemeColors() {
         good: read("--accent-good"),
         warning: read("--accent-warning"),
         danger: read("--accent-danger"),
-        violet: read("--accent-violet"),
-        cyan: read("--accent-cyan"),
-        pink: read("--accent-pink")
     };
     probe.remove();
     return colors;
@@ -149,21 +150,14 @@ function updateChartsTheme() {
         );
         stockChart.update("none");
     }
-    if (valueChart) {
-        valueChart.options.plugins.legend.labels.color = colors.text;
-        valueChart.options.plugins.tooltip.backgroundColor = colors.tooltipBackground;
-        valueChart.options.plugins.tooltip.titleColor = colors.tooltipText;
-        valueChart.options.plugins.tooltip.bodyColor = colors.tooltipText;
-        valueChart.data.datasets[0].borderColor = colors.card;
-        valueChart.data.datasets[0].backgroundColor = [
-            colors.primary,
-            colors.violet,
-            colors.good,
-            colors.warning,
-            colors.cyan,
-            colors.pink
-        ];
-        valueChart.update("none");
+    if (stockStatusChart) {
+        stockStatusChart.options.plugins.legend.labels.color = colors.text;
+        stockStatusChart.options.plugins.tooltip.backgroundColor = colors.tooltipBackground;
+        stockStatusChart.options.plugins.tooltip.titleColor = colors.tooltipText;
+        stockStatusChart.options.plugins.tooltip.bodyColor = colors.tooltipText;
+        stockStatusChart.data.datasets[0].borderColor = colors.card;
+        stockStatusChart.data.datasets[0].backgroundColor = [colors.good, colors.warning];
+        stockStatusChart.update("none");
     }
 }
 
@@ -408,6 +402,14 @@ function productValue(product) {
     return Number(product.precio) * Number(product.stock);
 }
 
+function setChartState(state, message = "") {
+    chartState.hidden = !state;
+    chartState.classList.toggle("is-loading", state === "loading");
+    chartState.classList.toggle("is-error", state === "error");
+    chartStateSpinner.hidden = state !== "loading";
+    chartStateMessage.textContent = message;
+}
+
 function updateKpis() {
     const totalUnits = products.reduce((sum, product) => sum + Number(product.stock || 0), 0);
     const inventoryValue = products.reduce((sum, product) => sum + productValue(product), 0);
@@ -426,7 +428,7 @@ function visibleProducts() {
         const matchesSearch = !query || searchable.includes(query);
         const stock = Number(product.stock);
         const matchesFilter = productFilter.value === "critical"
-            ? stock > 0 && stock < 10
+            ? stock < 10
             : productFilter.value === "out"
                 ? stock === 0
                 : true;
@@ -443,22 +445,26 @@ function visibleProducts() {
 
 function destroyCharts() {
     if (stockChart) stockChart.destroy();
-    if (valueChart) valueChart.destroy();
+    if (stockStatusChart) stockStatusChart.destroy();
     stockChart = null;
-    valueChart = null;
+    stockStatusChart = null;
 }
 
 function renderCharts(items) {
     destroyCharts();
     if (!window.Chart) {
-        showToast("No se pudo cargar Chart.js. Revisa tu conexión e inténtalo nuevamente.", "error");
+        setChartState(
+            "error",
+            "No se pudieron cargar los gráficos. Revisa tu conexión e inténtalo nuevamente."
+        );
         return;
     }
 
     const labels = items.map((product) => product.nombre);
     const stock = items.map((product) => Number(product.stock));
-    const values = items.map(productValue);
     const colors = chartThemeColors();
+    const healthyCount = items.filter((product) => Number(product.stock) >= 10).length;
+    const criticalCount = items.length - healthyCount;
     const axisOptions = {
         border: { color: colors.border },
         grid: { color: colors.grid, drawTicks: false },
@@ -491,7 +497,17 @@ function renderCharts(items) {
                     borderColor: colors.border,
                     borderWidth: 1,
                     padding: 10,
-                    callbacks: { label: (context) => ` ${formatNumber(context.parsed.y)} unidades` }
+                    callbacks: {
+                        label: (context) =>
+                            ` Stock: ${formatNumber(context.parsed.y)} unidades`,
+                        afterLabel: (context) => {
+                            const product = items[context.dataIndex];
+                            return [
+                                `Valor en inventario: ${formatCurrency(productValue(product))}`,
+                                `Categoría: ${product.categoria || "Sin categoría"}`
+                            ];
+                        }
+                    }
                 }
             },
             scales: {
@@ -501,13 +517,13 @@ function renderCharts(items) {
         }
     });
 
-    valueChart = new Chart(document.querySelector("#value-chart"), {
+    stockStatusChart = new Chart(document.querySelector("#stock-status-chart"), {
         type: "doughnut",
         data: {
-            labels,
+            labels: ["Stock saludable (≥ 10)", "Stock crítico (< 10)"],
             datasets: [{
-                data: values,
-                backgroundColor: [colors.primary, colors.violet, colors.good, colors.warning, colors.cyan, colors.pink],
+                data: [healthyCount, criticalCount],
+                backgroundColor: [colors.good, colors.warning],
                 borderColor: colors.card,
                 borderWidth: 3,
                 hoverOffset: 5
@@ -529,11 +545,20 @@ function renderCharts(items) {
                     borderColor: colors.border,
                     borderWidth: 1,
                     padding: 10,
-                    callbacks: { label: (context) => ` ${context.label}: ${formatCurrency(context.parsed)}` }
+                    callbacks: {
+                        label: (context) => {
+                            const total = context.dataset.data.reduce((sum, count) => sum + count, 0);
+                            const percentage = total
+                                ? Math.round((context.parsed / total) * 100)
+                                : 0;
+                            return ` ${formatNumber(context.parsed)} productos (${percentage}%)`;
+                        }
+                    }
                 }
             }
         }
     });
+    setChartState("", "");
 }
 
 function makeActionButton(label, className, svgMarkup, callback) {
@@ -619,12 +644,13 @@ function renderProducts() {
     });
 
     updateKpis();
-    renderCharts(products);
+    renderCharts(items);
 }
 
 async function loadProducts({ notify = false } = {}) {
     reloadButton.disabled = true;
     reloadButton.classList.add("is-loading");
+    setChartState("loading", "Cargando gráficos y productos…");
     try {
         const response = await apiFetch("/api/productos/");
         products = await responseData(response);
@@ -635,6 +661,7 @@ async function loadProducts({ notify = false } = {}) {
         showStatus(inventoryStatus, "");
         if (notify) showToast("Inventario actualizado correctamente.");
     } catch (error) {
+        setChartState("error", "No se pudieron cargar los gráficos: la API no está disponible.");
         showStatus(inventoryStatus, error.message, "error");
         showToast(error.message, "error");
     } finally {
@@ -812,7 +839,14 @@ productDialog.addEventListener("click", (event) => {
 });
 
 productSearch.addEventListener("input", renderProducts);
-productFilter.addEventListener("change", renderProducts);
+productFilter.addEventListener("change", () => {
+    analyticsFilter.value = productFilter.value;
+    renderProducts();
+});
+analyticsFilter.addEventListener("change", () => {
+    productFilter.value = analyticsFilter.value;
+    renderProducts();
+});
 
 productForm.addEventListener("submit", async (event) => {
     event.preventDefault();
