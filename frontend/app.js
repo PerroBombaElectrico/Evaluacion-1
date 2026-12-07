@@ -1,6 +1,16 @@
 const ACCESS_TOKEN_KEY = "inventory_access_token";
 const REFRESH_TOKEN_KEY = "inventory_refresh_token";
 const USER_NAME_KEY = "inventory_user_name";
+const THEME_STORAGE_KEY = "inventory_theme";
+const THEMES = [
+    { id: "light", name: "Clásico SaaS", mode: "Día", color: "#2563EB" },
+    { id: "dark", name: "Bodega Nocturna", mode: "Noche", color: "#3B82F6" },
+    { id: "emerald", name: "Stockwise Esmeralda", mode: "Día", color: "#059669" },
+    { id: "midnight", name: "Midnight Indigo", mode: "Noche", color: "#6366F1" },
+    { id: "sand", name: "Arena Cálida", mode: "Día", color: "#EA580C" },
+    { id: "slate-night", name: "GitHub Slate Night", mode: "Noche", color: "#38BDF8" },
+    { id: "forest-dark", name: "Bosque Nocturno", mode: "Noche", color: "#10B981" }
+];
 const loginPanel = document.querySelector("#login-panel");
 const loginForm = document.querySelector("#login-form");
 const loginStatus = document.querySelector("#login-status");
@@ -38,6 +48,7 @@ const analysisButtonSpinner = document.querySelector("#analysis-button-spinner")
 const copyAnalysisButton = document.querySelector("#copy-analysis");
 const toastRegion = document.querySelector("#toast-region");
 const reloadButton = document.querySelector("#reload-products");
+const themeSwitchers = [...document.querySelectorAll("[data-theme-switcher]")];
 
 let products = [];
 let editingProductId = null;
@@ -49,6 +60,177 @@ let valueChart = null;
 function showStatus(element, message, kind = "") {
     element.textContent = message;
     element.className = `${element.classList.contains("inline-status") ? "inline-status" : "form-message"} ${kind}`;
+}
+
+function selectedTheme() {
+    const themeId = document.documentElement.getAttribute("data-theme");
+    return THEMES.find((theme) => theme.id === themeId) || THEMES[0];
+}
+
+function renderThemeOptions() {
+    const currentTheme = selectedTheme();
+    themeSwitchers.forEach((switcher) => {
+        switcher.querySelector("[data-theme-current]").textContent = currentTheme.name;
+        const menu = switcher.querySelector("[data-theme-menu]");
+        menu.replaceChildren();
+
+        THEMES.forEach((theme) => {
+            const option = document.createElement("button");
+            option.className = "theme-option";
+            option.type = "button";
+            option.dataset.themeChoice = theme.id;
+            option.setAttribute("role", "option");
+            option.setAttribute("aria-selected", String(theme.id === currentTheme.id));
+
+            const color = document.createElement("span");
+            color.className = "theme-color-dot";
+            color.style.setProperty("--swatch-color", theme.color);
+            color.setAttribute("aria-hidden", "true");
+
+            const name = document.createElement("span");
+            name.className = "theme-option-name";
+            name.textContent = theme.name;
+
+            const mode = document.createElement("span");
+            mode.className = "theme-option-mode";
+            mode.textContent = theme.mode;
+
+            const check = document.createElement("span");
+            check.className = "theme-option-check";
+            check.setAttribute("aria-hidden", "true");
+            check.textContent = theme.id === currentTheme.id ? "✓" : "";
+
+            option.append(color, name, mode, check);
+            menu.append(option);
+        });
+    });
+}
+
+function chartThemeColors() {
+    const styles = getComputedStyle(document.documentElement);
+    const read = (name) => styles.getPropertyValue(name).trim();
+    return {
+        primary: read("--primary"),
+        text: read("--text-muted"),
+        grid: read("--chart-grid"),
+        border: read("--border"),
+        card: read("--bg-card"),
+        tooltipBackground: read("--chart-tooltip-bg"),
+        tooltipText: read("--chart-tooltip-text"),
+        good: read("--accent-good"),
+        warning: read("--accent-warning"),
+        danger: read("--accent-danger"),
+        violet: read("--accent-violet")
+    };
+}
+
+function updateChartsTheme() {
+    const colors = chartThemeColors();
+    if (stockChart) {
+        stockChart.options.scales.x.ticks.color = colors.text;
+        stockChart.options.scales.x.border.color = colors.border;
+        stockChart.options.scales.y.ticks.color = colors.text;
+        stockChart.options.scales.y.grid.color = colors.grid;
+        stockChart.options.scales.y.border.color = colors.border;
+        stockChart.options.plugins.tooltip.backgroundColor = colors.tooltipBackground;
+        stockChart.options.plugins.tooltip.titleColor = colors.tooltipText;
+        stockChart.options.plugins.tooltip.bodyColor = colors.tooltipText;
+        stockChart.data.datasets[0].backgroundColor = stockChart.data.datasets[0].data.map((quantity) =>
+            quantity === 0 ? colors.danger : quantity < 10 ? colors.warning : colors.primary
+        );
+        stockChart.update("none");
+    }
+    if (valueChart) {
+        valueChart.options.plugins.legend.labels.color = colors.text;
+        valueChart.options.plugins.tooltip.backgroundColor = colors.tooltipBackground;
+        valueChart.options.plugins.tooltip.titleColor = colors.tooltipText;
+        valueChart.options.plugins.tooltip.bodyColor = colors.tooltipText;
+        valueChart.data.datasets[0].borderColor = colors.card;
+        valueChart.data.datasets[0].backgroundColor = [
+            colors.primary,
+            colors.violet,
+            colors.good,
+            colors.warning,
+            "#06b6d4",
+            "#f472b6"
+        ];
+        valueChart.update("none");
+    }
+}
+
+function applyTheme(themeId, persist = true) {
+    const theme = THEMES.find((candidate) => candidate.id === themeId);
+    if (!theme) return;
+
+    document.documentElement.setAttribute("data-theme", theme.id);
+    document.querySelector('meta[name="theme-color"]').content =
+        getComputedStyle(document.documentElement).getPropertyValue("--bg-app").trim();
+    renderThemeOptions();
+    updateChartsTheme();
+
+    if (persist) {
+        try {
+            localStorage.setItem(THEME_STORAGE_KEY, theme.id);
+        } catch (error) {
+            showToast("El tema cambió, pero no se pudo guardar en este navegador.", "error");
+        }
+    }
+}
+
+function closeThemeMenus(focusTrigger = null) {
+    themeSwitchers.forEach((switcher) => {
+        const trigger = switcher.querySelector("[data-theme-trigger]");
+        const menu = switcher.querySelector("[data-theme-menu]");
+        menu.hidden = true;
+        trigger.setAttribute("aria-expanded", "false");
+        if (focusTrigger === trigger) trigger.focus();
+    });
+}
+
+function setupThemeSwitchers() {
+    themeSwitchers.forEach((switcher) => {
+        const trigger = switcher.querySelector("[data-theme-trigger]");
+        const menu = switcher.querySelector("[data-theme-menu]");
+
+        trigger.addEventListener("click", () => {
+            const shouldOpen = menu.hidden;
+            closeThemeMenus();
+            menu.hidden = !shouldOpen;
+            trigger.setAttribute("aria-expanded", String(shouldOpen));
+            if (shouldOpen) menu.querySelector(".theme-option").focus();
+        });
+
+        menu.addEventListener("click", (event) => {
+            const option = event.target.closest("[data-theme-choice]");
+            if (!option) return;
+            applyTheme(option.dataset.themeChoice);
+            closeThemeMenus(trigger);
+        });
+
+        menu.addEventListener("keydown", (event) => {
+            const options = [...menu.querySelectorAll(".theme-option")];
+            const activeIndex = options.indexOf(document.activeElement);
+            let nextIndex = null;
+            if (event.key === "ArrowDown") nextIndex = (activeIndex + 1) % options.length;
+            if (event.key === "ArrowUp") nextIndex = (activeIndex - 1 + options.length) % options.length;
+            if (event.key === "Home") nextIndex = 0;
+            if (event.key === "End") nextIndex = options.length - 1;
+            if (nextIndex !== null) {
+                event.preventDefault();
+                options[nextIndex].focus();
+            }
+        });
+    });
+
+    document.addEventListener("click", (event) => {
+        if (!event.target.closest("[data-theme-switcher]")) closeThemeMenus();
+    });
+    document.addEventListener("keydown", (event) => {
+        if (event.key === "Escape") {
+            const activeSwitcher = document.activeElement.closest("[data-theme-switcher]");
+            closeThemeMenus(activeSwitcher?.querySelector("[data-theme-trigger]") || null);
+        }
+    });
 }
 
 function setApiStatus(connected, message) {
@@ -255,10 +437,11 @@ function renderCharts(items) {
     const labels = items.map((product) => product.nombre);
     const stock = items.map((product) => Number(product.stock));
     const values = items.map(productValue);
+    const colors = chartThemeColors();
     const axisOptions = {
-        border: { display: false },
-        grid: { color: "#eef2f7", drawTicks: false },
-        ticks: { color: "#94a3b8", font: { family: "Inter, sans-serif", size: 10 }, padding: 8 }
+        border: { color: colors.border },
+        grid: { color: colors.grid, drawTicks: false },
+        ticks: { color: colors.text, font: { family: "Inter, sans-serif", size: 10 }, padding: 8 }
     };
 
     stockChart = new Chart(document.querySelector("#stock-chart"), {
@@ -268,7 +451,9 @@ function renderCharts(items) {
             datasets: [{
                 label: "Unidades",
                 data: stock,
-                backgroundColor: stock.map((quantity) => quantity === 0 ? "#fca5a5" : quantity < 10 ? "#fbbf24" : "#60a5fa"),
+                backgroundColor: stock.map((quantity) =>
+                    quantity === 0 ? colors.danger : quantity < 10 ? colors.warning : colors.primary
+                ),
                 borderRadius: 5,
                 borderSkipped: false,
                 maxBarThickness: 36
@@ -279,7 +464,11 @@ function renderCharts(items) {
             plugins: {
                 legend: { display: false },
                 tooltip: {
-                    backgroundColor: "#0f172a",
+                    backgroundColor: colors.tooltipBackground,
+                    titleColor: colors.tooltipText,
+                    bodyColor: colors.tooltipText,
+                    borderColor: colors.border,
+                    borderWidth: 1,
                     padding: 10,
                     callbacks: { label: (context) => ` ${formatNumber(context.parsed.y)} unidades` }
                 }
@@ -297,8 +486,8 @@ function renderCharts(items) {
             labels,
             datasets: [{
                 data: values,
-                backgroundColor: ["#3b82f6", "#8b5cf6", "#10b981", "#f59e0b", "#06b6d4", "#f472b6"],
-                borderColor: "#fff",
+                backgroundColor: [colors.primary, colors.violet, colors.good, colors.warning, "#06b6d4", "#f472b6"],
+                borderColor: colors.card,
                 borderWidth: 3,
                 hoverOffset: 5
             }]
@@ -310,10 +499,14 @@ function renderCharts(items) {
                 legend: {
                     display: true,
                     position: "right",
-                    labels: { boxWidth: 7, boxHeight: 7, color: "#64748b", padding: 13, usePointStyle: true, pointStyle: "circle", font: { family: "Inter, sans-serif", size: 9 } }
+                    labels: { boxWidth: 7, boxHeight: 7, color: colors.text, padding: 13, usePointStyle: true, pointStyle: "circle", font: { family: "Inter, sans-serif", size: 9 } }
                 },
                 tooltip: {
-                    backgroundColor: "#0f172a",
+                    backgroundColor: colors.tooltipBackground,
+                    titleColor: colors.tooltipText,
+                    bodyColor: colors.tooltipText,
+                    borderColor: colors.border,
+                    borderWidth: 1,
                     padding: 10,
                     callbacks: { label: (context) => ` ${context.label}: ${formatCurrency(context.parsed)}` }
                 }
@@ -723,6 +916,8 @@ document.querySelector("#logout").addEventListener("click", () => {
 });
 
 document.querySelector("#current-year").textContent = String(new Date().getFullYear());
+setupThemeSwitchers();
+applyTheme(document.documentElement.getAttribute("data-theme") || "light", false);
 setApiStatus(false, "Esperando conexión segura");
 
 if (sessionStorage.getItem(ACCESS_TOKEN_KEY)) {

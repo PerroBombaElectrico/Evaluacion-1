@@ -6,6 +6,18 @@
     <meta name="description" content="Control inteligente de inventario y ventas.">
     <meta name="theme-color" content="#f8fafc">
     <title>Inventario | Control inteligente</title>
+    <script>
+        (() => {
+            const themes = ["light", "dark", "emerald", "midnight", "sand", "slate-night", "forest-dark"];
+            try {
+                const savedTheme = localStorage.getItem("inventory_theme");
+                document.documentElement.setAttribute("data-theme", themes.includes(savedTheme) ? savedTheme : "light");
+            } catch (error) {
+                document.documentElement.setAttribute("data-theme", "light");
+                console.warn("No se pudo restaurar el tema visual guardado.", error);
+            }
+        })();
+    </script>
     <link rel="stylesheet" href="./styles.css">
     <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
     <script defer src="./config.js"></script>
@@ -15,18 +27,31 @@
     <main id="login-panel" class="login-layout">
         <section class="login-card" aria-labelledby="login-title">
             <div class="login-form-panel">
-                <a class="brand login-brand" href="#" aria-label="Inventario, inicio">
-                    <span class="brand-mark" aria-hidden="true">
-                        <svg viewBox="0 0 24 24" fill="none">
-                            <path d="M4 7.5 12 3l8 4.5v9L12 21l-8-4.5v-9Z" />
-                            <path d="m4.5 7.8 7.5 4.3 7.5-4.3M12 12.2V21" />
-                        </svg>
-                    </span>
-                    <span class="brand-copy">
-                        <strong>Inventario</strong>
-                        <small>CONTROL INTELIGENTE</small>
-                    </span>
-                </a>
+                <div class="login-top-row">
+                    <a class="brand login-brand" href="#" aria-label="Inventario, inicio">
+                        <span class="brand-mark" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" fill="none">
+                                <path d="M4 7.5 12 3l8 4.5v9L12 21l-8-4.5v-9Z" />
+                                <path d="m4.5 7.8 7.5 4.3 7.5-4.3M12 12.2V21" />
+                            </svg>
+                        </span>
+                        <span class="brand-copy">
+                            <strong>Inventario</strong>
+                            <small>CONTROL INTELIGENTE</small>
+                        </span>
+                    </a>
+                    <div class="theme-switcher" data-theme-switcher>
+                        <button class="theme-trigger" type="button" data-theme-trigger aria-haspopup="listbox" aria-expanded="false" aria-controls="login-theme-menu" aria-label="Elegir tema visual">
+                            <svg class="theme-trigger-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                                <path d="M12 3a9 9 0 1 0 0 18h1.2a2 2 0 0 0 1.4-3.4 1.8 1.8 0 0 1 1.3-3.1H18a3 3 0 0 0 3-3c0-4.7-4-8.5-9-8.5Z" />
+                                <circle cx="7.5" cy="11" r="1" /><circle cx="10" cy="7.5" r="1" /><circle cx="15" cy="8" r="1" />
+                            </svg>
+                            <span class="theme-trigger-label"><small>TEMA</small><strong data-theme-current>Clásico SaaS</strong></span>
+                            <svg class="theme-chevron" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m7 10 5 5 5-5" /></svg>
+                        </button>
+                        <div id="login-theme-menu" class="theme-menu" data-theme-menu role="listbox" aria-label="Temas visuales" hidden></div>
+                    </div>
+                </div>
 
                 <div class="login-copy">
                     <p class="eyebrow">Bienvenido de nuevo</p>
@@ -123,6 +148,17 @@
             <span class="brand-copy"><strong>Inventario</strong><small>CONTROL INTELIGENTE</small></span>
         </a>
         <div class="nav-actions">
+            <div class="theme-switcher" data-theme-switcher>
+                <button class="theme-trigger" type="button" data-theme-trigger aria-haspopup="listbox" aria-expanded="false" aria-controls="nav-theme-menu" aria-label="Elegir tema visual">
+                    <svg class="theme-trigger-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                        <path d="M12 3a9 9 0 1 0 0 18h1.2a2 2 0 0 0 1.4-3.4 1.8 1.8 0 0 1 1.3-3.1H18a3 3 0 0 0 3-3c0-4.7-4-8.5-9-8.5Z" />
+                        <circle cx="7.5" cy="11" r="1" /><circle cx="10" cy="7.5" r="1" /><circle cx="15" cy="8" r="1" />
+                    </svg>
+                    <span class="theme-trigger-label"><small>TEMA</small><strong data-theme-current>Clásico SaaS</strong></span>
+                    <svg class="theme-chevron" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m7 10 5 5 5-5" /></svg>
+                </button>
+                <div id="nav-theme-menu" class="theme-menu" data-theme-menu role="listbox" aria-label="Temas visuales" hidden></div>
+            </div>
             <a id="admin-panel-link" class="button button-nav" target="_blank" rel="noopener noreferrer" hidden>
                 <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
                     <path d="M4 20V5a1 1 0 0 1 1-1h10l5 5v11a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1Z" />
