@@ -8,6 +8,7 @@ from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 
 from inventario.api_views import (
     AnalisisInventarioView,
+    ChatInventarioView,
     CurrentUserView,
     DetalleVentaViewSet,
     ProductoViewSet,
@@ -51,6 +52,11 @@ urlpatterns = [
         "api/analisis-inventario/",
         AnalisisInventarioView.as_view(),
         name="analisis-inventario",
+    ),
+    path(
+        "api/chat-inventario/",
+        ChatInventarioView.as_view(),
+        name="chat-inventario",
     ),
     path("api/", include(router.urls)),
 ]

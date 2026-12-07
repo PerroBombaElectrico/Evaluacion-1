@@ -146,6 +146,7 @@ Los tokens se obtienen y renuevan mediante:
 - `POST /api/token/refresh/`
 - `GET /api/me/` (requiere JWT; devuelve los indicadores `is_staff` e `is_superuser`)
 - `POST /api/analisis-inventario/` (requiere JWT y la variable `GEMINI_API_KEY`)
+- `POST /api/chat-inventario/` (requiere JWT; recibe `mensaje` y el `historial` opcional para consultar el inventario con Gemini)
 
 Los endpoints de datos requieren el encabezado:
 
@@ -217,7 +218,7 @@ curl -X POST http://127.0.0.1:8000/api/token/refresh/ ^
   -d "{\"refresh\":\"<refresh_token>\"}"
 ```
 
-El cliente independiente de `frontend/` gestiona el login y la renovación JWT, además del CRUD de productos y el análisis de inventario.
+El cliente independiente de `frontend/` gestiona el login y la renovación JWT, además del CRUD de productos, el análisis de inventario y el chat con el asistente de inventario en `chat.html`.
 
 ## Pruebas
 
