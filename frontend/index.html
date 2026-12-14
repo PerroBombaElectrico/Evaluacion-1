@@ -252,7 +252,19 @@
                     <div><h2>Estado del stock</h2><p>Productos saludables y críticos</p></div>
                     <span class="chart-badge"><i class="legend-dot violet-dot"></i> Distribución</span>
                 </div>
-                <div class="chart-wrap"><canvas id="stock-status-chart" aria-label="Gráfico de distribución entre stock saludable y crítico"></canvas></div>
+                <div class="chart-wrap stock-status-chart-wrap">
+                    <canvas id="stock-status-chart" aria-label="Gráfico de distribución entre stock saludable y crítico"></canvas>
+                    <div class="cube-3d-scene" aria-hidden="true">
+                        <div class="cube-3d">
+                            <span class="cube-face cube-face-front"></span>
+                            <span class="cube-face cube-face-back"></span>
+                            <span class="cube-face cube-face-left"></span>
+                            <span class="cube-face cube-face-right"></span>
+                            <span class="cube-face cube-face-top"></span>
+                            <span class="cube-face cube-face-bottom"></span>
+                        </div>
+                    </div>
+                </div>
             </article>
             <div id="chart-state" class="chart-state" role="status" aria-live="polite" hidden>
                 <span id="chart-state-spinner" class="spinner chart-state-spinner" aria-hidden="true" hidden></span>

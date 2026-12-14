@@ -558,6 +558,122 @@ input::placeholder, textarea::placeholder { color: var(--text-soft); }
 .violet-dot { background: var(--accent-violet); }
 .chart-wrap { height: 220px; margin-top: 14px; position: relative; }
 .chart-wrap canvas { height: 100% !important; max-width: 100%; width: 100% !important; }
+.stock-status-chart-wrap { --status-chart-legend-space: 126px; }
+.cube-3d-scene {
+    height: 40px;
+    left: calc((100% - var(--status-chart-legend-space)) / 2);
+    margin: -20px 0 0 -20px;
+    perspective: 520px;
+    pointer-events: none;
+    position: absolute;
+    top: 50%;
+    width: 40px;
+    z-index: 1;
+}
+.cube-3d {
+    height: 100%;
+    transform-style: preserve-3d;
+    animation: cube-3d-rotation 14s linear infinite;
+    width: 100%;
+}
+.cube-face {
+    background:
+        repeating-linear-gradient(90deg, rgba(93, 56, 31, .08) 0 1px, transparent 1px 3px),
+        linear-gradient(145deg, #d8a06f, #b9784d);
+    border: 1px solid #805333;
+    box-shadow: inset 0 0 8px rgba(89, 52, 29, .24);
+    height: 40px;
+    left: 0;
+    position: absolute;
+    top: 0;
+    width: 40px;
+}
+.cube-face-front {
+    background:
+        linear-gradient(90deg, transparent 37%, #27343a 37% 63%, transparent 63%),
+        repeating-linear-gradient(90deg, rgba(93, 56, 31, .08) 0 1px, transparent 1px 3px),
+        linear-gradient(145deg, #d8a06f, #b9784d);
+    transform: translateZ(20px);
+}
+.cube-face-front::before {
+    bottom: 4px;
+    color: #553b27;
+    content: "UP";
+    font-size: 5px;
+    font-weight: 800;
+    left: 4px;
+    letter-spacing: -1px;
+    position: absolute;
+}
+.cube-face-front::after {
+    color: #c4e6e9;
+    content: "PACK";
+    font-size: 4px;
+    font-weight: 700;
+    left: 17px;
+    position: absolute;
+    top: 6px;
+    writing-mode: vertical-rl;
+}
+.cube-face-back { transform: rotateY(180deg) translateZ(20px); }
+.cube-face-left {
+    background:
+        repeating-linear-gradient(90deg, rgba(77, 47, 28, .12) 0 1px, transparent 1px 3px),
+        linear-gradient(145deg, #bd8459, #966344);
+    transform: rotateY(-90deg) translateZ(20px);
+}
+.cube-face-right {
+    background:
+        repeating-linear-gradient(90deg, rgba(77, 47, 28, .12) 0 1px, transparent 1px 3px),
+        linear-gradient(145deg, #b47a51, #895b3d);
+    transform: rotateY(90deg) translateZ(20px);
+}
+.cube-face-right::before {
+    background: repeating-linear-gradient(90deg, #493c31 0 1px, transparent 1px 2px), #e5d8c3;
+    border: 1px solid rgba(75, 55, 37, .5);
+    content: "";
+    height: 7px;
+    position: absolute;
+    right: 4px;
+    top: 7px;
+    width: 10px;
+}
+.cube-face-top {
+    background:
+        linear-gradient(0deg, transparent 38%, #27343a 38% 62%, transparent 62%),
+        repeating-linear-gradient(90deg, rgba(93, 56, 31, .08) 0 1px, transparent 1px 3px),
+        linear-gradient(145deg, #e0aa78, #c68b5e);
+    transform: rotateX(90deg) translateZ(20px);
+}
+.cube-face-top::before {
+    background:
+        repeating-linear-gradient(90deg, #54483b 0 1px, transparent 1px 2px),
+        linear-gradient(#efe6d6, #d8c8ad);
+    border: 1px solid rgba(87, 62, 42, .65);
+    content: "";
+    height: 8px;
+    left: 4px;
+    position: absolute;
+    top: 3px;
+    width: 12px;
+}
+.cube-face-top::after {
+    color: #c4e6e9;
+    content: "PACK";
+    font-size: 4px;
+    font-weight: 700;
+    left: 17px;
+    position: absolute;
+    top: 16px;
+}
+.cube-face-bottom {
+    background: linear-gradient(145deg, #a8734c, #81563b);
+    transform: rotateX(-90deg) translateZ(20px);
+}
+@keyframes cube-3d-rotation {
+    from { transform: rotateX(-22deg) rotateY(0deg); }
+    to { transform: rotateX(-22deg) rotateY(360deg); }
+}
 
 .inventory-section { overflow: hidden; }
 .inventory-heading { align-items: flex-end; border-bottom: 1px solid var(--border-soft); display: flex; gap: 18px; justify-content: space-between; padding: 21px 22px 18px; }
